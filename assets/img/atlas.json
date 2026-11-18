@@ -1,0 +1,1426 @@
+{
+ "_help": "rect=[x,y,w,h] en el PNG; pivot=punto de anclaje; points=puntos extra; scale=escala del sprite.",
+ "image": "atlas.png",
+ "global_scale": 1.0,
+ "sprites": {
+  "p1_idle": {
+   "rect": [
+    746,
+    2,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p1_air": {
+   "rect": [
+    788,
+    2,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p1_run_0": {
+   "rect": [
+    830,
+    2,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p1_run_1": {
+   "rect": [
+    872,
+    2,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p1_run_2": {
+   "rect": [
+    914,
+    2,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p1_run_3": {
+   "rect": [
+    956,
+    2,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p1_arm": {
+   "rect": [
+    160,
+    177,
+    24,
+    11
+   ],
+   "pivot": [
+    4,
+    5
+   ],
+   "points": {
+    "hand": [
+     18,
+     5
+    ]
+   }
+  },
+  "p2_idle": {
+   "rect": [
+    2,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p2_air": {
+   "rect": [
+    44,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p2_run_0": {
+   "rect": [
+    86,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p2_run_1": {
+   "rect": [
+    128,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p2_run_2": {
+   "rect": [
+    170,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p2_run_3": {
+   "rect": [
+    212,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "p2_arm": {
+   "rect": [
+    186,
+    177,
+    24,
+    11
+   ],
+   "pivot": [
+    4,
+    5
+   ],
+   "points": {
+    "hand": [
+     18,
+     5
+    ]
+   }
+  },
+  "soldier_idle": {
+   "rect": [
+    254,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "soldier_air": {
+   "rect": [
+    296,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "soldier_run_0": {
+   "rect": [
+    338,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "soldier_run_1": {
+   "rect": [
+    380,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "soldier_run_2": {
+   "rect": [
+    422,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "soldier_run_3": {
+   "rect": [
+    464,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "soldier_arm": {
+   "rect": [
+    212,
+    177,
+    24,
+    11
+   ],
+   "pivot": [
+    4,
+    5
+   ],
+   "points": {
+    "hand": [
+     18,
+     5
+    ]
+   }
+  },
+  "sniper_idle": {
+   "rect": [
+    506,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "sniper_air": {
+   "rect": [
+    548,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "sniper_run_0": {
+   "rect": [
+    590,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "sniper_run_1": {
+   "rect": [
+    632,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "sniper_run_2": {
+   "rect": [
+    674,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "sniper_run_3": {
+   "rect": [
+    716,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "sniper_arm": {
+   "rect": [
+    238,
+    177,
+    24,
+    11
+   ],
+   "pivot": [
+    4,
+    5
+   ],
+   "points": {
+    "hand": [
+     18,
+     5
+    ]
+   }
+  },
+  "flyer_idle": {
+   "rect": [
+    758,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "flyer_air": {
+   "rect": [
+    800,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "flyer_run_0": {
+   "rect": [
+    842,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "flyer_run_1": {
+   "rect": [
+    884,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "flyer_run_2": {
+   "rect": [
+    926,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "flyer_run_3": {
+   "rect": [
+    968,
+    85,
+    40,
+    48
+   ],
+   "pivot": [
+    20.0,
+    48
+   ],
+   "points": {
+    "shoulder": [
+     20.0,
+     24.0
+    ]
+   }
+  },
+  "flyer_arm": {
+   "rect": [
+    264,
+    177,
+    24,
+    11
+   ],
+   "pivot": [
+    4,
+    5
+   ],
+   "points": {
+    "hand": [
+     18,
+     5
+    ]
+   }
+  },
+  "heavy_idle": {
+   "rect": [
+    422,
+    2,
+    52,
+    62
+   ],
+   "pivot": [
+    26.0,
+    62
+   ],
+   "points": {
+    "shoulder": [
+     26.0,
+     31.200000000000003
+    ]
+   }
+  },
+  "heavy_air": {
+   "rect": [
+    476,
+    2,
+    52,
+    62
+   ],
+   "pivot": [
+    26.0,
+    62
+   ],
+   "points": {
+    "shoulder": [
+     26.0,
+     31.200000000000003
+    ]
+   }
+  },
+  "heavy_run_0": {
+   "rect": [
+    530,
+    2,
+    52,
+    62
+   ],
+   "pivot": [
+    26.0,
+    62
+   ],
+   "points": {
+    "shoulder": [
+     26.0,
+     31.200000000000003
+    ]
+   }
+  },
+  "heavy_run_1": {
+   "rect": [
+    584,
+    2,
+    52,
+    62
+   ],
+   "pivot": [
+    26.0,
+    62
+   ],
+   "points": {
+    "shoulder": [
+     26.0,
+     31.200000000000003
+    ]
+   }
+  },
+  "heavy_run_2": {
+   "rect": [
+    638,
+    2,
+    52,
+    62
+   ],
+   "pivot": [
+    26.0,
+    62
+   ],
+   "points": {
+    "shoulder": [
+     26.0,
+     31.200000000000003
+    ]
+   }
+  },
+  "heavy_run_3": {
+   "rect": [
+    692,
+    2,
+    52,
+    62
+   ],
+   "pivot": [
+    26.0,
+    62
+   ],
+   "points": {
+    "shoulder": [
+     26.0,
+     31.200000000000003
+    ]
+   }
+  },
+  "heavy_arm": {
+   "rect": [
+    79,
+    177,
+    31,
+    14
+   ],
+   "pivot": [
+    5,
+    6
+   ],
+   "points": {
+    "hand": [
+     23,
+     6
+    ]
+   }
+  },
+  "boss_idle": {
+   "rect": [
+    2,
+    2,
+    68,
+    81
+   ],
+   "pivot": [
+    34.0,
+    81
+   ],
+   "points": {
+    "shoulder": [
+     34.0,
+     40.8
+    ]
+   }
+  },
+  "boss_air": {
+   "rect": [
+    72,
+    2,
+    68,
+    81
+   ],
+   "pivot": [
+    34.0,
+    81
+   ],
+   "points": {
+    "shoulder": [
+     34.0,
+     40.8
+    ]
+   }
+  },
+  "boss_run_0": {
+   "rect": [
+    142,
+    2,
+    68,
+    81
+   ],
+   "pivot": [
+    34.0,
+    81
+   ],
+   "points": {
+    "shoulder": [
+     34.0,
+     40.8
+    ]
+   }
+  },
+  "boss_run_1": {
+   "rect": [
+    212,
+    2,
+    68,
+    81
+   ],
+   "pivot": [
+    34.0,
+    81
+   ],
+   "points": {
+    "shoulder": [
+     34.0,
+     40.8
+    ]
+   }
+  },
+  "boss_run_2": {
+   "rect": [
+    282,
+    2,
+    68,
+    81
+   ],
+   "pivot": [
+    34.0,
+    81
+   ],
+   "points": {
+    "shoulder": [
+     34.0,
+     40.8
+    ]
+   }
+  },
+  "boss_run_3": {
+   "rect": [
+    352,
+    2,
+    68,
+    81
+   ],
+   "pivot": [
+    34.0,
+    81
+   ],
+   "points": {
+    "shoulder": [
+     34.0,
+     40.8
+    ]
+   }
+  },
+  "boss_arm": {
+   "rect": [
+    824,
+    135,
+    40,
+    18
+   ],
+   "pivot": [
+    7,
+    8
+   ],
+   "points": {
+    "hand": [
+     31,
+     8
+    ]
+   }
+  },
+  "wpn_pistol": {
+   "rect": [
+    984,
+    135,
+    22,
+    15
+   ],
+   "pivot": [
+    6,
+    7
+   ],
+   "points": {
+    "muzzle": [
+     22,
+     5
+    ]
+   }
+  },
+  "wpn_uzi": {
+   "rect": [
+    910,
+    135,
+    26,
+    17
+   ],
+   "pivot": [
+    8,
+    6
+   ],
+   "points": {
+    "muzzle": [
+     26,
+     5
+    ]
+   }
+  },
+  "wpn_ak47": {
+   "rect": [
+    938,
+    135,
+    44,
+    17
+   ],
+   "pivot": [
+    15,
+    6
+   ],
+   "points": {
+    "muzzle": [
+     44,
+     5
+    ]
+   }
+  },
+  "wpn_shotgun": {
+   "rect": [
+    112,
+    177,
+    46,
+    14
+   ],
+   "pivot": [
+    13,
+    6
+   ],
+   "points": {
+    "muzzle": [
+     46,
+     5
+    ]
+   }
+  },
+  "wpn_sniper": {
+   "rect": [
+    2,
+    177,
+    58,
+    15
+   ],
+   "pivot": [
+    16,
+    7
+   ],
+   "points": {
+    "muzzle": [
+     58,
+     5
+    ]
+   }
+  },
+  "wpn_bazooka": {
+   "rect": [
+    768,
+    135,
+    54,
+    20
+   ],
+   "pivot": [
+    26,
+    11
+   ],
+   "points": {
+    "muzzle": [
+     54,
+     10
+    ]
+   }
+  },
+  "wpn_flamethrower": {
+   "rect": [
+    866,
+    135,
+    42,
+    18
+   ],
+   "pivot": [
+    11,
+    9
+   ],
+   "points": {
+    "muzzle": [
+     42,
+     9
+    ]
+   }
+  },
+  "wpn_minigun": {
+   "rect": [
+    718,
+    135,
+    48,
+    22
+   ],
+   "pivot": [
+    12,
+    11
+   ],
+   "points": {
+    "muzzle": [
+     48,
+     10
+    ]
+   }
+  },
+  "item_medkit": {
+   "rect": [
+    508,
+    135,
+    28,
+    28
+   ],
+   "pivot": [
+    14,
+    28
+   ]
+  },
+  "item_ammo": {
+   "rect": [
+    538,
+    135,
+    28,
+    28
+   ],
+   "pivot": [
+    14,
+    28
+   ]
+  },
+  "item_shield": {
+   "rect": [
+    568,
+    135,
+    28,
+    28
+   ],
+   "pivot": [
+    14,
+    28
+   ]
+  },
+  "item_nitro": {
+   "rect": [
+    598,
+    135,
+    28,
+    28
+   ],
+   "pivot": [
+    14,
+    28
+   ]
+  },
+  "item_ghost": {
+   "rect": [
+    628,
+    135,
+    28,
+    28
+   ],
+   "pivot": [
+    14,
+    28
+   ]
+  },
+  "item_crate": {
+   "rect": [
+    658,
+    135,
+    28,
+    28
+   ],
+   "pivot": [
+    14,
+    28
+   ]
+  },
+  "barrel": {
+   "rect": [
+    2,
+    135,
+    28,
+    40
+   ],
+   "pivot": [
+    14,
+    40
+   ]
+  },
+  "bullet": {
+   "rect": [
+    326,
+    177,
+    16,
+    5
+   ]
+  },
+  "bullet_enemy": {
+   "rect": [
+    344,
+    177,
+    16,
+    5
+   ]
+  },
+  "pellet": {
+   "rect": [
+    318,
+    177,
+    6,
+    6
+   ]
+  },
+  "rocket": {
+   "rect": [
+    290,
+    177,
+    26,
+    10
+   ]
+  },
+  "grenade": {
+   "rect": [
+    62,
+    177,
+    15,
+    15
+   ]
+  },
+  "crosshair": {
+   "rect": [
+    688,
+    135,
+    28,
+    28
+   ]
+  },
+  "tile_fill_meadow": {
+   "rect": [
+    32,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_top_meadow": {
+   "rect": [
+    66,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_fill_cave": {
+   "rect": [
+    100,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_top_cave": {
+   "rect": [
+    134,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_fill_fortress": {
+   "rect": [
+    168,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_top_fortress": {
+   "rect": [
+    202,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_fill_rooftops": {
+   "rect": [
+    236,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_top_rooftops": {
+   "rect": [
+    270,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_fill_factory": {
+   "rect": [
+    304,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_top_factory": {
+   "rect": [
+    338,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_conv_r_0": {
+   "rect": [
+    372,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_conv_r_1": {
+   "rect": [
+    406,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_conv_l_0": {
+   "rect": [
+    440,
+    135,
+    32,
+    32
+   ]
+  },
+  "tile_conv_l_1": {
+   "rect": [
+    474,
+    135,
+    32,
+    32
+   ]
+  }
+ },
+ "animations": {
+  "p1_run": {
+   "frames": [
+    "p1_run_0",
+    "p1_run_1",
+    "p1_run_2",
+    "p1_run_3"
+   ],
+   "fps": 12
+  },
+  "p1_idle": {
+   "frames": [
+    "p1_idle"
+   ],
+   "fps": 1
+  },
+  "p1_air": {
+   "frames": [
+    "p1_air"
+   ],
+   "fps": 1
+  },
+  "p2_run": {
+   "frames": [
+    "p2_run_0",
+    "p2_run_1",
+    "p2_run_2",
+    "p2_run_3"
+   ],
+   "fps": 12
+  },
+  "p2_idle": {
+   "frames": [
+    "p2_idle"
+   ],
+   "fps": 1
+  },
+  "p2_air": {
+   "frames": [
+    "p2_air"
+   ],
+   "fps": 1
+  },
+  "soldier_run": {
+   "frames": [
+    "soldier_run_0",
+    "soldier_run_1",
+    "soldier_run_2",
+    "soldier_run_3"
+   ],
+   "fps": 12
+  },
+  "soldier_idle": {
+   "frames": [
+    "soldier_idle"
+   ],
+   "fps": 1
+  },
+  "soldier_air": {
+   "frames": [
+    "soldier_air"
+   ],
+   "fps": 1
+  },
+  "sniper_run": {
+   "frames": [
+    "sniper_run_0",
+    "sniper_run_1",
+    "sniper_run_2",
+    "sniper_run_3"
+   ],
+   "fps": 12
+  },
+  "sniper_idle": {
+   "frames": [
+    "sniper_idle"
+   ],
+   "fps": 1
+  },
+  "sniper_air": {
+   "frames": [
+    "sniper_air"
+   ],
+   "fps": 1
+  },
+  "flyer_run": {
+   "frames": [
+    "flyer_run_0",
+    "flyer_run_1",
+    "flyer_run_2",
+    "flyer_run_3"
+   ],
+   "fps": 12
+  },
+  "flyer_idle": {
+   "frames": [
+    "flyer_idle"
+   ],
+   "fps": 1
+  },
+  "flyer_air": {
+   "frames": [
+    "flyer_air"
+   ],
+   "fps": 1
+  },
+  "heavy_run": {
+   "frames": [
+    "heavy_run_0",
+    "heavy_run_1",
+    "heavy_run_2",
+    "heavy_run_3"
+   ],
+   "fps": 12
+  },
+  "heavy_idle": {
+   "frames": [
+    "heavy_idle"
+   ],
+   "fps": 1
+  },
+  "heavy_air": {
+   "frames": [
+    "heavy_air"
+   ],
+   "fps": 1
+  },
+  "boss_run": {
+   "frames": [
+    "boss_run_0",
+    "boss_run_1",
+    "boss_run_2",
+    "boss_run_3"
+   ],
+   "fps": 12
+  },
+  "boss_idle": {
+   "frames": [
+    "boss_idle"
+   ],
+   "fps": 1
+  },
+  "boss_air": {
+   "frames": [
+    "boss_air"
+   ],
+   "fps": 1
+  }
+ }
+}
