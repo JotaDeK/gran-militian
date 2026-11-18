@@ -1,12 +1,18 @@
-"""Guardado de datos en SQLite (militia.db): jugadores, partidas, estadísticas y desbloqueos."""
+"""Guardado de datos en SQLite (grand-militia.db): jugadores, partidas, estadísticas y desbloqueos."""
+import os
 import sqlite3
 from datetime import datetime
 
-from settings import DB_FILE, level_from_xp, xp_to_next
+from settings import DB_FILE, LEGACY_DB_FILE, level_from_xp, xp_to_next
 
 
 class Database:
     def __init__(self, path=DB_FILE):
+        if path == DB_FILE and not os.path.exists(DB_FILE) and os.path.exists(LEGACY_DB_FILE):
+            try:
+                os.rename(LEGACY_DB_FILE, DB_FILE)
+            except OSError:
+                pass
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript("""

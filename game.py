@@ -84,7 +84,7 @@ class Game:
     # ------------------------------------------------------------ utilidades
     def loading(self, text):
         self.screen.fill((20, 28, 40))
-        draw_text(self.screen, "MINI MILITIA", 70, C_ORANGE, (SCREEN_W // 2, SCREEN_H // 2 - 40), "center")
+        draw_text(self.screen, "GRAND-MILITIA", 70, C_ORANGE, (SCREEN_W // 2, SCREEN_H // 2 - 40), "center")
         draw_text(self.screen, text, 26, C_WHITE, (SCREEN_W // 2, SCREEN_H // 2 + 30), "center")
         pygame.display.flip()
         pygame.event.pump()

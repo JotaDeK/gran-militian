@@ -1,4 +1,4 @@
-"""Constantes y configuración global de Mini Militia - Edición Python."""
+"""Constantes y configuración global de Grand-Militia."""
 import os
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -8,10 +8,11 @@ SND_DIR = os.path.join(ASSETS_DIR, "snd")
 MAP_DIR = os.path.join(ASSETS_DIR, "maps")
 ATLAS_PNG = os.path.join(IMG_DIR, "atlas.png")
 ATLAS_JSON = os.path.join(IMG_DIR, "atlas.json")
-DB_FILE = os.path.join(BASE_DIR, "militia.db")
+LEGACY_DB_FILE = os.path.join(BASE_DIR, "militia.db")
+DB_FILE = os.path.join(BASE_DIR, "grand-militia.db")
 OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
 
-TITLE = "Mini Militia - Edición Python"
+TITLE = "Grand-Militia"
 SCREEN_W, SCREEN_H = 1280, 720
 FPS = 60
 TILE = 32

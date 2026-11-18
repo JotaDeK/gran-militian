@@ -1,4 +1,4 @@
-# Mini Militia – Edición Python
+# Grand-Militia
 
 Shooter 2D con jetpack hecho con **Pygame 2.5+** (Python 3.11+), 1–2 jugadores en el mismo PC.
 
@@ -9,7 +9,7 @@ py -3.13 -m venv .venv
 ```
 
 Python 3.14 no es compatible con la rueda precompilada de Pygame 2.6.1 en Windows; usa Python 3.13 (o 3.11/3.12) con el entorno virtual anterior.
-Al primer arranque se generan solos el atlas de sprites temporal, los 5 mapas y la base de datos `militia.db`.
+Al primer arranque se generan solos el atlas de sprites temporal, los 5 mapas y la base de datos `grand-militia.db`.
 Pruebas: `pip install pytest && pytest -q` · Prueba de humo sin ventana: `python tools/smoke.py`
 
 ## Controles

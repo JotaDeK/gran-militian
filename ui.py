@@ -276,10 +276,11 @@ class MenuBackground:
         self.fx.draw(surf, (0, 0))
 
 
-def draw_title(surf, t, sub="Edición Python"):
+def draw_title(surf, t, sub=None):
     y = 118 + math.sin(t * 2) * 5
-    draw_text(surf, "MINI MILITIA", 92, C_ORANGE, (SCREEN_W // 2, y), "center", outline=(30, 16, 4))
-    draw_text(surf, sub, 28, C_WHITE, (SCREEN_W // 2, y + 62), "center")
+    draw_text(surf, "GRAND-MILITIA", 92, C_ORANGE, (SCREEN_W // 2, y), "center", outline=(30, 16, 4))
+    if sub:
+        draw_text(surf, sub, 28, C_WHITE, (SCREEN_W // 2, y + 62), "center")
 
 
 # ------------------------------------------------------------------ vignette
