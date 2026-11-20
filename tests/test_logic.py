@@ -22,16 +22,21 @@ def test_levels():
 def test_database(tmp_path):
     db = Database(str(tmp_path / "t.db"))
     p = db.get_player("ana")
-    assert p["level"] == 1 and "0" in db.unlocked("ana", "map")
+    assert p["level"] == 1
     old, new, total = db.add_xp("ana", 5000)
     assert new > old
-    db.record_match("survival", 0, 60.0, True, [dict(name="ana", kills=5, deaths=1, score=900, result="victoria")])
+    db.record_match("story", 0, 60.0, True, [dict(name="ana", kills=5, deaths=1, score=900, result="victoria")])
     assert db.top_scores(1)[0]["score"] == 900
 
 
 def test_weapon_arsenal():
     assert len(WEAPONS) == 8
-    assert WEAPONS["pistol"].unlock == 1 and WEAPONS["minigun"].unlock == 7
+    assert set(WEAPONS) == set(__import__("weapon").WEAPON_ORDER)
+
+
+def test_random_weapon_arsenal(game):
+    m, _ = _match(game)
+    assert set(m.arsenal) == set(WEAPONS)
 
 
 @pytest.fixture(scope="module")
@@ -74,6 +79,16 @@ def test_shooting_consumes_ammo_and_kills(game):
     p = m.players[0]
     p.take_weapon("uzi")
     assert p.weapon.d.key == "uzi"
+
+
+def test_scrollable_menu_mouse_wheel(game):
+    import pygame
+    from ui import MItem, Menu
+    items = [MItem(f"Opcion {i}") for i in range(12)]
+    menu = Menu(items, center=(640, 440), width=480, item_h=34, gap=4,
+                scrollable=True, viewport=(700, 210, 500, 460))
+    menu.handle(pygame.event.Event(pygame.MOUSEWHEEL, {"y": -1}))
+    assert menu.scroll > 0
 
 
 def test_explosion_chain_reaction(game):

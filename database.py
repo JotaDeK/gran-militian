@@ -16,6 +16,7 @@ class Database:
         self.conn = sqlite3.connect(path)
         self.conn.row_factory = sqlite3.Row
         self.conn.executescript("""
+            DROP TABLE IF EXISTS unlocks;
             CREATE TABLE IF NOT EXISTS players(
                 id INTEGER PRIMARY KEY, name TEXT UNIQUE, xp INTEGER DEFAULT 0, level INTEGER DEFAULT 1);
             CREATE TABLE IF NOT EXISTS matches(
@@ -24,8 +25,6 @@ class Database:
             CREATE TABLE IF NOT EXISTS stats(
                 id INTEGER PRIMARY KEY, match_id INTEGER, player_id INTEGER,
                 kills INTEGER, deaths INTEGER, score INTEGER, result TEXT);
-            CREATE TABLE IF NOT EXISTS unlocks(
-                player_id INTEGER, kind TEXT, item TEXT, UNIQUE(player_id, kind, item));
         """)
         self.conn.commit()
 
@@ -36,7 +35,6 @@ class Database:
             self.conn.execute("INSERT INTO players(name) VALUES(?)", (name,))
             self.conn.commit()
             row = self.conn.execute("SELECT * FROM players WHERE name=?", (name,)).fetchone()
-            self.unlock(name, "map", "0")
         return dict(row)
 
     def add_xp(self, name, xp):
@@ -56,17 +54,6 @@ class Database:
         for L in range(1, lvl):
             rest -= xp_to_next(L)
         return lvl, rest, xp_to_next(lvl)
-
-    # ------------------------------------------------------------ desbloqueos
-    def unlock(self, name, kind, item):
-        pid = self.conn.execute("SELECT id FROM players WHERE name=?", (name,)).fetchone()["id"]
-        self.conn.execute("INSERT OR IGNORE INTO unlocks VALUES(?,?,?)", (pid, kind, str(item)))
-        self.conn.commit()
-
-    def unlocked(self, name, kind):
-        p = self.get_player(name)
-        rows = self.conn.execute("SELECT item FROM unlocks WHERE player_id=? AND kind=?", (p["id"], kind)).fetchall()
-        return {r["item"] for r in rows}
 
     # ------------------------------------------------------------ partidas
     def record_match(self, mode, map_idx, duration, victory, players):

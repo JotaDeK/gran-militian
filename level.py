@@ -242,3 +242,9 @@ class Level:
             x, y = tx * TILE - ox, ty * TILE - oy
             if -TILE < x < vw and -TILE < y < vh:
                 surf.blit(self.atlas.tile(f"tile_conv_{'r' if d > 0 else 'l'}_{fr}"), (x, y))
+
+    def remove_tile(self, tx, ty):
+        if 0 <= tx < self.w and 0 <= ty < self.h:
+            self.tiles[ty][tx] = "."
+            self.conveyors = []
+            self._prerender()

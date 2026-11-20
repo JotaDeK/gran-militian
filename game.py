@@ -1,4 +1,4 @@
-"""Máquina de estados del juego + bucle principal a 60 FPS.
+"""máquina de estados del juego y bucle principal a 60 fps.
 
 Estados: menu, setup, match, results, options
 (dentro de 'match': cuenta regresiva, juego, pausa, mejoras entre oleadas, fin).
@@ -18,14 +18,15 @@ from match import Match
 from network import GameHost, GameClient
 from input_handler import InputState
 from settings import (C_BLUE, C_DARK, C_GREEN, C_ORANGE, C_PANEL, C_RED, C_SLATE, C_WHITE, C_YELLOW, DIFFICULTIES,
-                      FPS, MAP_INFO, MODE_ARENA, MODE_STORY, MODE_NAMES, MODES, STORY_DURATIONS, OPTIONS_FILE,
+                      FPS, MAP_INFO, MODE_ARENA, MODE_COOP_STORY, MODE_PVP, MODE_STORY, MODE_NAMES, MODES, STORY_DURATIONS, OPTIONS_FILE,
                       PAD_BTN_START, SCREEN_H, SCREEN_W, TITLE, xp_to_next)
 from sprites import Atlas
 from ui import (MItem, Menu, MenuBackground, bar, draw_hud, draw_text, draw_title, draw_upgrade, fmt_time, panel,
                 upgrade_rects)
 from weapon import WEAPON_ORDER, WEAPONS
 
-DEFAULT_OPTS = dict(music=0.5, sfx=0.8, shake=True, fullscreen=False, name1="JUGADOR 1")
+DEFAULT_OPTS = dict(music=0.5, sfx=0.8, shake=True, fullscreen=False,
+                    name1="JUGADOR 1", nickname="Jugador")
 
 
 class RemoteDevice:
@@ -114,23 +115,64 @@ class Game:
         self.last_setup = None
         self.online_host = None
         self.online_client = None
-        self.online_nickname = "Jugador"
+        self.online_nickname = self.opts.get("nickname", "Jugador")
         self.online_address = "127.0.0.1:5555"
         self.online_selected_map = 0
+        self.online_mode = MODE_ARENA
+        self.online_pvp_minutes = 5
+        self.online_modifiers = {
+            "infinite_grenades": False,
+            "infinite_fuel": False,
+            "meteor_rain": False,
+            "falling_floor": False,
+            "zombies": False,
+            "explosive_weapons": False,
+            "bazookas": False,
+            "health": 100,
+        }
         self.go("menu")
+
+    def set_online_mode(self, index):
+        self.online_mode = ("arena_online", "pvp", "coop_story")[index]
+
+    def set_online_nickname(self, nickname):
+        nickname = str(nickname or "").strip()[:20]
+        self.online_nickname = nickname or "Jugador"
+        self.opts["nickname"] = self.online_nickname
 
     def build_online_lobby(self):
         self.state = "online_lobby"
         items = []
         if self.online_host:
-            items.append(MItem("Mapa", "select", options=[m[0] for m in MAP_INFO],
-                               index=self.online_selected_map,
-                               on_change=lambda i: setattr(self, "online_selected_map", i)))
+            items.append(MItem("Modo", "select",
+                               options=["Arena", "PVP por tiempo", "Historia cooperativa"],
+                               index={"arena_online": 0, "pvp": 1, "coop_story": 2}[self.online_mode],
+                               on_change=self.set_online_mode))
+            items.append(MItem("Tiempo PVP", "select", options=["3 min", "5 min", "10 min", "15 min"],
+                               index=[3, 5, 10, 15].index(self.online_pvp_minutes),
+                               on_change=lambda i: setattr(self, "online_pvp_minutes", [3, 5, 10, 15][i])))
+            for key, label in (
+                ("infinite_grenades", "Granadas infinitas"),
+                ("infinite_fuel", "Vuelo infinito"),
+                ("meteor_rain", "Lluvia de meteoritos"),
+                ("falling_floor", "Suelo que cae"),
+                ("zombies", "Oleadas zombie"),
+                ("explosive_weapons", "Armas explosivas"),
+                ("bazookas", "Todos con bazuca"),
+            ):
+                items.append(MItem(label, "toggle", options=["No", "Sí"],
+                                   index=int(bool(self.online_modifiers[key])),
+                                   on_change=lambda i, k=key: self.online_modifiers.__setitem__(k, bool(i))))
+            items.append(MItem("Vida", "select", options=["50%", "75%", "100%", "150%", "200%"],
+                               index=[50, 75, 100, 150, 200].index(self.online_modifiers["health"]),
+                               on_change=lambda i: self.online_modifiers.__setitem__("health", [50, 75, 100, 150, 200][i])))
             items.append(MItem("Iniciar Partida", action=self.start_online_host_match))
         items.append(MItem("Volver / Cerrar Sala", action=self.leave_online_lobby))
-        self.menu = Menu(items, title="LOBBY ARENA", center=(SCREEN_W // 2, 560),
-                         width=560, item_h=46, gap=9, audio=self.audio,
-                         on_back=self.leave_online_lobby)
+        viewport = (700, 210, 500, 460)
+        self.menu = Menu(items, title="LOBBY ARENA", center=(930, 440),
+                         width=480, item_h=34, gap=4, audio=self.audio,
+                         on_back=self.leave_online_lobby, scrollable=bool(items),
+                         viewport=viewport)
 
     def leave_online_lobby(self):
         self.close_online()
@@ -152,12 +194,16 @@ class Game:
                 remote_devices[pid] = device
                 pcfgs.append(dict(name=player["nickname"], device=device,
                                   weapon="ak47", idx=len(pcfgs)))
-        unlocked = list(WEAPON_ORDER)
-        self.match = Match(self, MODE_ARENA, self.online_selected_map, pcfgs, 1, unlocked,
-                           duration_minutes=0)
+        arsenal = list(WEAPON_ORDER)
+        self.match = Match(self, self.online_mode, self.online_selected_map, pcfgs, 1, arsenal,
+                           duration_minutes=self.online_pvp_minutes if self.online_mode == "pvp" else 5,
+                           modifiers=self.online_modifiers,
+                           pvp_duration=self.online_pvp_minutes * 60)
         self.match.remote_devices = remote_devices
         self.state = "match"
-        self.online_host.start_match(self.online_selected_map)
+        self.online_host.start_match(self.online_selected_map, self.online_mode,
+                                     self.online_pvp_minutes * 60,
+                                     self.online_modifiers)
 
     def start_online_client_match(self, lobby, map_id):
         pcfgs = []
@@ -169,9 +215,11 @@ class Game:
             else:
                 device = RemoteDevice()
             pcfgs.append(dict(name=player["nickname"], device=device, weapon="ak47", idx=i))
-        unlocked = list(WEAPON_ORDER)
-        self.match = Match(self, MODE_ARENA, map_id, pcfgs, 1, unlocked,
-                           duration_minutes=0, online_client=True)
+        arsenal = list(WEAPON_ORDER)
+        self.match = Match(self, self.online_client.mode, map_id, pcfgs, 1, arsenal,
+                           duration_minutes=5, online_client=True,
+                           modifiers=self.online_client.modifiers,
+                           pvp_duration=self.online_client.duration)
         self.match.client_player_id = local_idx
         self.state = "match"
 
@@ -188,19 +236,6 @@ class Game:
 
     def names(self):
         return [self.opts["name1"].strip() or "JUGADOR 1"]
-
-    def level_of(self, name):
-        return self.db.get_player(name)["level"]
-
-    def weapons_for(self, name):
-        lvl = self.level_of(name)
-        keys = [k for k in WEAPON_ORDER if WEAPONS[k].unlock <= lvl]
-        for k in keys:
-            self.db.unlock(name, "weapon", k)
-        return keys
-
-    def maps_unlocked(self):
-        return {0}
 
     def go(self, state):
         self.state = state
@@ -230,7 +265,8 @@ class Game:
     def build_online(self):
         self.state = "online"
         items = [
-            MItem("Nickname", "text", text=self.online_nickname, on_change=lambda v: setattr(self, "online_nickname", v), maxlen=20),
+            MItem("Nickname", "text", text=self.online_nickname,
+                  on_change=self.set_online_nickname, maxlen=20),
             MItem("Crear Sala (Host)", action=self.create_online_host),
             MItem("Dirección del Host", "text", text=self.online_address,
                   on_change=lambda v: setattr(self, "online_address", v), maxlen=80),
@@ -269,7 +305,7 @@ class Game:
     def build_setup(self, sel=0):
         c = self.cfg
         n1 = self.names()[0]
-        self.wl1 = self.weapons_for(n1)
+        self.wl1 = list(WEAPON_ORDER)
         c["w1"] = min(c["w1"], len(self.wl1) - 1)
 
         items = [
@@ -298,6 +334,7 @@ class Game:
             MItem("Sacudida de cámara", "toggle", options=["No", "Sí"], index=int(o["shake"]), on_change=lambda i: self._set_opt("shake", bool(i))),
             MItem("Pantalla completa", "toggle", options=["No", "Sí"], index=int(o["fullscreen"]), on_change=lambda i: self._set_opt("fullscreen", bool(i))),
             MItem("Nombre J1", "text", text=o["name1"], on_change=setv("name1"), maxlen=12),
+            MItem("Nickname online", "text", text=o["nickname"], on_change=setv("nickname"), maxlen=20),
             MItem("Volver", action=self.leave_options),
         ]
         self.menu = Menu(items, title="OPCIONES", center=(SCREEN_W // 2, 410), width=560, item_h=46, gap=9,
@@ -311,6 +348,8 @@ class Game:
             self.audio.sfx_vol = v
         elif k == "fullscreen":
             pygame.display.toggle_fullscreen()
+        elif k == "nickname":
+            self.online_nickname = str(v or "").strip()[:20] or "Jugador"
 
     def leave_options(self):
         save_options(self.opts)
@@ -333,8 +372,8 @@ class Game:
         spec = "kbm"
         pcfgs = [dict(name=n[0], device=self.inputs.make(spec),
                       weapon=self.wl1[min(c["w1"], len(self.wl1) - 1)], spec=spec)]
-        unlocked = sorted(set(self.wl1), key=WEAPON_ORDER.index)
-        self.match = Match(self, MODE_STORY, c["map"], pcfgs, c["diff"], unlocked,
+        arsenal = list(WEAPON_ORDER)
+        self.match = Match(self, MODE_STORY, c["map"], pcfgs, c["diff"], arsenal,
                            duration_minutes=c["duration"])
         self.state = "match"
         self.paused = False
@@ -348,15 +387,8 @@ class Game:
         rows = []
         for pr in r["players"]:
             old_level, new_level, total = self.db.add_xp(pr["name"], pr["xp"])
-            new_weapons = []
-            if new_level > old_level:
-                for k in WEAPON_ORDER:
-                    if old_level < WEAPONS[k].unlock <= new_level:
-                        new_weapons.append(WEAPONS[k].name)
-                self.weapons_for(pr["name"])
-            new_map = None
             lvl, cur, need = self.db.progress(total)
-            rows.append(dict(pr, old_level=old_level, new_level=new_level, new_weapons=new_weapons, new_map=new_map,
+            rows.append(dict(pr, old_level=old_level, new_level=new_level,
                              lvl=lvl, xp_cur=cur, xp_need=need))
         self.db.record_match(r["mode"], r["map"], r["duration"], r["victory"], r["players"])
         self.results = dict(r, rows=rows)
@@ -429,7 +461,7 @@ class Game:
         pc = self.match.players[0]
         pcfgs = [dict(name=pc.name, device=self.inputs.make("kbm"), weapon=pc.loadout)]
         old = self.match
-        self.match = Match(self, old.mode, old.map_index, pcfgs, old.diff_idx, old.unlocked,
+        self.match = Match(self, old.mode, old.map_index, pcfgs, old.diff_idx, old.arsenal,
                            duration_minutes=old.duration_minutes)
 
     def quit_match(self):
@@ -491,11 +523,11 @@ class Game:
                     )
         if st == "match" and self.match:
             m = self.match
-            if m.mode == MODE_ARENA and self.online_host:
+            if m.mode in (MODE_ARENA, MODE_PVP, MODE_COOP_STORY) and self.online_host:
                 self.online_host.poll()
                 for pid, device in getattr(m, "remote_devices", {}).items():
                     device.set_input(self.online_host.inputs.get(pid, {}))
-            elif m.mode == MODE_ARENA and self.online_client:
+            elif m.mode in (MODE_ARENA, MODE_PVP, MODE_COOP_STORY) and self.online_client:
                 self.online_client.poll()
                 if self.online_client.last_snapshot:
                     m.apply_snapshot(self.online_client.last_snapshot)
@@ -509,15 +541,14 @@ class Game:
                             "reload": inp.reload, "swap": inp.swap,
                             "melee": inp.melee, "pickup": inp.pickup,
                         })
-            show_cursor = self.paused or m.phase == "upgrade" or any(not p.device.uses_mouse for p in m.players) and False
             has_mouse = any(getattr(p.device, "uses_mouse", False) for p in m.players)
             pygame.mouse.set_visible(self.paused or m.phase == "upgrade" or not has_mouse)
             if not self.paused:
-                if m.mode == MODE_ARENA and self.online_client:
+                if m.mode in (MODE_ARENA, MODE_PVP, MODE_COOP_STORY) and self.online_client:
                     m.fx.update(dt)
                 else:
                     m.update(dt)
-                if m.mode == MODE_ARENA and self.online_host:
+                if m.mode in (MODE_ARENA, MODE_PVP, MODE_COOP_STORY) and self.online_host:
                     self.online_host.send_snapshot(m)
                 if m.finished:
                     self.finish_match()
@@ -552,9 +583,12 @@ class Game:
         else:
             lobby, status = [], "Desconectado"
         draw_text(s, status, 18, C_YELLOW, (SCREEN_W // 2, 190), "center")
+        panel(s, (40, 220, 520, 410), C_PANEL, 220, 12, C_SLATE)
+        draw_text(s, "JUGADORES", 22, C_ORANGE, (300, 240), "center")
+        draw_text(s, "Mapa: Puesto Avanzado", 20, C_WHITE, (300, 270), "center")
         for i, player in enumerate(lobby[:10]):
             label = f"{player['id']}  {player['nickname']}" + ("  (HOST)" if player["is_host"] else "")
-            draw_text(s, label, 24, C_WHITE, (SCREEN_W // 2, 240 + i * 32), "center")
+            draw_text(s, label, 20, C_WHITE, (300, 305 + i * 30), "center")
         self.menu.draw(s, dt)
 
     def dr_setup(self, s, dt):
@@ -563,7 +597,7 @@ class Game:
         draw_text(s, "Supera 10 oleadas antes de que acabe el tiempo elegido.", 19, C_WHITE,
                   (SCREEN_W // 2, 600), "center")
         name = self.names()[0]
-        draw_text(s, f"{name}: nivel {self.level_of(name)}", 17, (190, 205, 220),
+        draw_text(s, name, 17, (190, 205, 220),
                   (SCREEN_W // 2, 40), "center")
 
     def dr_options(self, s, dt):
@@ -576,7 +610,7 @@ class Game:
             return
         m.draw(s)
         draw_hud(s, m)
-        if m.mode == MODE_ARENA and pygame.key.get_pressed()[pygame.K_TAB]:
+        if m.mode in (MODE_ARENA, MODE_PVP) and pygame.key.get_pressed()[pygame.K_TAB]:
             panel(s, (SCREEN_W // 2 - 210, 110, 420, 40 + len(m.players) * 34),
                   C_PANEL, 225, 10, C_SLATE)
             draw_text(s, "JUGADOR", 20, C_YELLOW, (SCREEN_W // 2 - 190, 125))
@@ -622,12 +656,6 @@ class Game:
             yy = rc.y + 330
             if row["new_level"] > row["old_level"]:
                 draw_text(s, f"¡SUBISTE AL NIVEL {row['new_level']}!", 24, C_YELLOW, (rc.centerx, yy), "center")
-                yy += 28
-            for wname in row["new_weapons"]:
-                draw_text(s, f"Arma desbloqueada: {wname}", 20, C_GREEN, (rc.centerx, yy), "center")
-                yy += 26
-            if row["new_map"]:
-                draw_text(s, f"Mapa desbloqueado: {row['new_map']}", 20, C_GREEN, (rc.centerx, yy), "center")
         self.menu.draw(s, dt)
 
     # ------------------------------------------------------------ bucle

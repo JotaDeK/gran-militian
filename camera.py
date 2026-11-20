@@ -1,4 +1,4 @@
-"""Cámara 2D: sigue a los jugadores con suavizado, zoom dinámico y screenshake."""
+"""cámara 2d: sigue al grupo con suavizado, zoom dinámico y sacudida."""
 import math
 import random
 
@@ -43,7 +43,21 @@ class Camera:
             if len(points) > 1:
                 dx = max(p.x for p in points) - min(p.x for p in points)
                 dy = max(p.y for p in points) - min(p.y for p in points)
-                tz = min(1.0, SCREEN_W / (dx + 620), SCREEN_H / (dy + 380))
+                span = max(dx, dy * 1.35)
+                nearest = min(
+                    math.hypot(a.x - b.x, a.y - b.y)
+                    for i, a in enumerate(points)
+                    for b in points[i + 1:]
+                ) if len(points) > 1 else 0
+
+                base = min(1.0, SCREEN_W / (dx + 620), SCREEN_H / (dy + 380))
+                if span > SCREEN_W * 1.85:
+                    # Vuelve a acercarse progresivamente cuando el grupo está extremadamente separado.
+                    base = min(1.0, max(base + 0.16, 0.78))
+                    if nearest < 420:
+                        # Hay dos o más jugadores próximos: conserva el alejamiento para enseñar el combate local.
+                        base = min(base, 0.58)
+                tz = base
             if bias:
                 target += bias
             tz = max(self.zmin, min(self.MAX_ZOOM, tz))

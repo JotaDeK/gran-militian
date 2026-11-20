@@ -58,6 +58,7 @@ class Character:
         self.jet_locked = False
         self.jetting = False
         self.infinite_fuel = False
+        self.infinite_grenades = False
         self.jet_fx_t = 0.0
         self.crouch = False
         self.weapons = [None, None]
@@ -283,9 +284,10 @@ class Character:
         self.match.sfx("reload", self.pos, 0.4)
 
     def throw_grenade(self, vel=None):
-        if self.grenades <= 0 or self.gren_cd > 0:
+        if (self.grenades <= 0 and not getattr(self, "infinite_grenades", False)) or self.gren_cd > 0:
             return
-        self.grenades -= 1
+        if not getattr(self, "infinite_grenades", False):
+            self.grenades -= 1
         self.gren_cd = 0.6
         if vel is None:
             d = Vector2(math.cos(self.aim), math.sin(self.aim))

@@ -7,15 +7,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from network import GameHost, GameClient
 
 
-def _wait(callback, timeout=2.0):
-    end = time.monotonic() + timeout
-    while time.monotonic() < end:
-        callback()
-        time.sleep(0.01)
-        if getattr(callback, "_done", False):
-            return
-
-
 def test_host_and_two_clients_lobby_input_state():
     host = GameHost(0, 10)
     host.set_host_nickname("Anfitrion")

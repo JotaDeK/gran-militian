@@ -29,7 +29,6 @@ class WeaponDef:
     expl_radius: float = 0.0
     expl_damage: float = 0.0
     spinup: float = 0.0
-    unlock: int = 1        # nivel de jugador para desbloquearla
     shake: float = 0.08
     color: tuple = (255, 230, 120)
 
@@ -43,18 +42,18 @@ class WeaponDef:
 
 
 WEAPONS = {w.key: w for w in [
-    WeaponDef("pistol", "Pistola", 14, 4.5, 12, 72, 1.0, 1100, 1.5, .9, recoil=60, auto=False, unlock=1),
-    WeaponDef("uzi", "Uzi", 8, 14, 30, 150, 1.3, 1000, 5.0, .45, recoil=40, unlock=1),
-    WeaponDef("ak47", "AK-47", 14, 9, 30, 120, 1.6, 1250, 2.5, .85, recoil=90, unlock=2, shake=.1),
+    WeaponDef("pistol", "Pistola", 14, 4.5, 12, 72, 1.0, 1100, 1.5, .9, recoil=60, auto=False),
+    WeaponDef("uzi", "Uzi", 8, 14, 30, 150, 1.3, 1000, 5.0, .45, recoil=40),
+    WeaponDef("ak47", "AK-47", 14, 9, 30, 120, 1.6, 1250, 2.5, .85, recoil=90, shake=.1),
     WeaponDef("shotgun", "Escopeta", 9, 1.3, 6, 36, 1.5, 1000, 9.0, .35, recoil=380, pellets=8, kind="pellet",
-              auto=False, knock=90, unlock=3, shake=.28),
+              auto=False, knock=90, shake=.28),
     WeaponDef("sniper", "Francotiradora", 85, .9, 5, 20, 2.2, 2600, .2, 1.2, recoil=260, auto=False, pierce=True,
-              knock=500, unlock=4, shake=.3),
+              knock=500, shake=.3),
     WeaponDef("bazooka", "Bazuca", 40, .8, 2, 8, 2.0, 700, 1.0, 3.0, recoil=420, kind="rocket", auto=False,
-              expl_radius=135, expl_damage=90, unlock=5, shake=.35),
+              expl_radius=135, expl_damage=90, shake=.35),
     WeaponDef("flamethrower", "Lanzallamas", 3.2, 30, 120, 260, 2.2, 520, 9.0, .38, kind="flame", pierce=True,
-              knock=20, unlock=6, shake=.03, color=(255, 160, 40)),
-    WeaponDef("minigun", "Minigun", 9, 18, 100, 300, 2.5, 1150, 4.5, .7, recoil=55, spinup=.55, unlock=7, shake=.12),
+              knock=20, shake=.03, color=(255, 160, 40)),
+    WeaponDef("minigun", "Minigun", 9, 18, 100, 300, 2.5, 1150, 4.5, .7, recoil=55, spinup=.55, shake=.12),
 ]}
 WEAPON_ORDER = list(WEAPONS)
 

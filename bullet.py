@@ -93,6 +93,8 @@ class Bullet:
         m, d = self.match, self.d
         if d.kind == "rocket":
             m.explode(point, d.expl_radius, d.expl_damage * self.owner.dmg_mul, self.owner)
+        elif getattr(m, "modifiers", {}).get("explosive_weapons", False) and d.kind in ("bullet", "pellet", "flame"):
+            m.explode(point, 38, 22 * self.owner.dmg_mul, self.owner)
         elif wall and d.kind != "flame":
             m.fx.spark(point, -self.vel.normalize(), 5)
             m.sfx("hit", point, 0.25)

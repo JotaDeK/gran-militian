@@ -1,4 +1,4 @@
-"""Red UDP compacta para salas multijugador de Grand-Militia."""
+"""red udp compacta para salas multijugador de grand-militia."""
 import json
 import socket
 import time
@@ -55,12 +55,17 @@ class GameHost:
         for address in self.addresses.values():
             self._send(address, message)
 
-    def start_match(self, map_id=0):
+    def start_match(self, map_id=0, mode="arena_online", duration=300, modifiers=None):
         if self.state == "PLAYING":
             return
         self.state = "PLAYING"
         self.map_id = int(map_id)
-        message = {"type": "START_MATCH", "map_id": self.map_id, "players": self.lobby_list()}
+        self.mode = mode
+        self.duration = int(duration)
+        self.modifiers = modifiers or {}
+        message = {"type": "START_MATCH", "map_id": self.map_id, "mode": mode,
+                   "duration": self.duration, "modifiers": self.modifiers,
+                   "players": self.lobby_list()}
         for address in self.addresses.values():
             self._send(address, message)
 
@@ -152,6 +157,9 @@ class GameClient:
         self.lobby = []
         self.state = "DISCONNECTED"
         self.map_id = 0
+        self.mode = "arena_online"
+        self.duration = 300
+        self.modifiers = {}
         self.last_snapshot = None
         self.last_heartbeat = 0.0
         self.last_hello = 0.0
@@ -226,6 +234,9 @@ class GameClient:
                 self.lobby = message.get("players", [])
             elif kind == "START_MATCH":
                 self.map_id = int(message.get("map_id", 0))
+                self.mode = message.get("mode", "arena_online")
+                self.duration = int(message.get("duration", 300))
+                self.modifiers = message.get("modifiers", {})
                 self.lobby = message.get("players", self.lobby)
                 self.state = "PLAYING"
             elif kind == "STATE":

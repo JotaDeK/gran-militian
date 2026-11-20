@@ -1,4 +1,4 @@
-"""Una partida: entidades, oleadas, reglas de cada modo, explosiones, cámara y dibujo del mundo."""
+"""una partida: entidades, oleadas, reglas, explosiones, cámara y dibujo del mundo."""
 import math
 import random
 
@@ -11,13 +11,14 @@ from items import Barrel, Item
 from level import Level
 from particles import ParticleSystem
 from player import Player
-from settings import (MODE_ARENA, MODE_STORY, SCREEN_H, SCREEN_W, STORY_WAVES,
+from settings import (MODE_ARENA, MODE_COOP_STORY, MODE_PVP, MODE_STORY, SCREEN_H, SCREEN_W, STORY_WAVES,
                       UPGRADES)
 from weapon import WEAPON_ORDER
 
 
 class Match:
-    def __init__(self, game, mode, map_index, pcfgs, diff_idx=1, unlocked=None, duration_minutes=5, online_client=False):
+    def __init__(self, game, mode, map_index, pcfgs, diff_idx=1, arsenal=None, duration_minutes=5,
+                 online_client=False, modifiers=None, pvp_duration=300):
         self.game = game
         self.atlas, self.audio, self.opts = game.atlas, game.audio, game.opts
         self.mode, self.map_index, self.diff_idx = mode, map_index, diff_idx
@@ -28,12 +29,18 @@ class Match:
         self.two_players = False
         self.coop = False
         self.infinite_lives = False
-        self.unlocked = unlocked or ["pistol", "uzi"]
+        # todas las armas están disponibles para paquetes y selección.
+        self.arsenal = list(WEAPON_ORDER)
         self.duration_minutes = duration_minutes
         self.story_seconds = duration_minutes * 60
         self.story_round_timer = 0.0
         self.online_client = online_client
         self.remote_devices = {}
+        self.modifiers = modifiers or {}
+        self.pvp_duration = pvp_duration
+        self.pvp_time = float(pvp_duration)
+        self.modifier_t = 0.0
+        self.zombie_t = 0.0
         self.players, self.enemies = [], []
         self.bullets, self.grenades, self.items, self.barrels = [], [], [], []
         self.pending = []
@@ -56,12 +63,22 @@ class Match:
         self.hurt_flash = 0.0
         self.duration = 0.0
         self.upgrade_list, self.upgrade_i, self.upgrade_choices = [], 0, []
-        if mode == MODE_ARENA:
+        if mode in (MODE_ARENA, MODE_PVP):
             self.infinite_lives = True
             self.phase, self.phase_t = "play", 0.0
-            self.unlocked = list(WEAPON_ORDER)
+            self.arsenal = list(WEAPON_ORDER)
+        if mode == MODE_COOP_STORY:
+            self.coop = len(pcfgs) > 1
         for i, c in enumerate(pcfgs):
             self.players.append(Player(self, c, i, self.level.player_spawns[i % len(self.level.player_spawns)]))
+        for p in self.players:
+            hp_factor = float(self.modifiers.get("health", 100)) / 100
+            p.max_hp = max(1, int(p.max_hp * hp_factor))
+            p.hp = p.max_hp
+            p.infinite_fuel = bool(self.modifiers.get("infinite_fuel", False))
+            p.infinite_grenades = bool(self.modifiers.get("infinite_grenades", False))
+            if self.modifiers.get("bazookas", False):
+                p.give_weapon("bazooka", 1)
         for p in self.level.barrel_spawns:
             self.barrels.append(Barrel(self, p))
         for p in random.sample(self.level.item_spawns, min(len(self.level.item_spawns), 4)):
@@ -123,8 +140,8 @@ class Match:
         return e
 
     def spawn_random_item(self, pos):
-        if random.random() < 0.3:
-            Item_ = Item(self, "crate", pos, weapon=random.choice(self.unlocked))
+        if random.random() < 0.55:
+            Item_ = Item(self, "crate", pos, weapon=random.choice(self.arsenal))
         else:
             kind = random.choices(["medkit", "ammo", "shield", "nitro", "ghost"], [3, 3, 1.5, 1.2, 1])[0]
             Item_ = Item(self, kind, pos)
@@ -138,8 +155,8 @@ class Match:
                 self.items.append(Item(self, kind, pos + Vector2(-40 + 40 * k, -20), ttl=30))
         elif r < 0.16:
             self.items.append(Item(self, random.choice(["medkit", "ammo", "ammo", "shield", "nitro", "ghost"]), pos, ttl=18))
-        elif r < 0.22 and self.unlocked:
-            self.items.append(Item(self, "crate", pos, weapon=random.choice(self.unlocked), ttl=18))
+        elif r < 0.35 and self.arsenal:
+            self.items.append(Item(self, "crate", pos, weapon=random.choice(self.arsenal), ttl=18))
 
     def boss_reinforce(self, boss):
         d = Difficulty(1.0, boss.diff.dmg, boss.diff.spread, boss.diff.react, boss.diff.turn, boss.diff.lead, 2400)
@@ -223,14 +240,16 @@ class Match:
     # ------------------------------------------------------------ oleadas (Supervivencia)
     def survival_diff(self):
         w, mi = self.wave, self.map_index
-        return Difficulty((1 + .10 * (w - 1)) * (1 + .12 * mi) * (1.3 if self.coop else 1.0),
+        coop_scale = 1.0 + 0.22 * max(0, len(self.players) - 1) if self.coop else 1.0
+        return Difficulty((1 + .10 * (w - 1)) * (1 + .12 * mi) * coop_scale,
                           .7 + .04 * w + .08 * mi, max(1.5, 7 - .4 * (w - 1) - .7 * mi), max(.18, .7 - .05 * w),
                           3 + .3 * w, min(1.0, .1 * w), 2600)
 
     def compose(self, w):
         if w >= STORY_WAVES:
             return ["boss"] + ["soldier"] * 2
-        comp = ["soldier"] * (2 + w + self.map_index // 2)
+        coop_bonus = (len(self.players) - 1) if self.coop else 0
+        comp = ["soldier"] * (2 + w + self.map_index // 2 + coop_bonus)
         if w >= 3:
             comp += ["sniper"] * (1 + (w - 3) // 3)
         if w >= 4:
@@ -338,7 +357,8 @@ class Match:
             [round(b.pos.x, 1), round(b.pos.y, 1), getattr(b, "sprite", "bullet")]
             for b in self.bullets if not b.dead
         ][:120]
-        return {"p": players, "b": bullets, "t": round(self.t, 2)}
+        return {"p": players, "b": bullets, "t": round(self.t, 2),
+                "pvp": round(self.pvp_time, 1)}
 
     def apply_snapshot(self, snapshot):
         if not isinstance(snapshot, dict):
@@ -358,6 +378,7 @@ class Match:
             p.dead = bool(row[9])
             p.respawn_t = row[10]
         self.t = snapshot.get("t", self.t)
+        self.pvp_time = snapshot.get("pvp", self.pvp_time)
 
     # ------------------------------------------------------------ fin de partida
     def finish(self, victory, winner=None):
@@ -389,9 +410,10 @@ class Match:
                 self.sfx("beep", vol=0.7)
             if self.phase_t <= 0:
                 self.sfx("go")
-                if self.mode == MODE_ARENA:
+                if self.mode in (MODE_ARENA, MODE_PVP):
                     self.phase = "play"
-                    self.banner = ["ARENA ONLINE", "Todos contra todos", 2.4, 2.4]
+                    title = "PVP POR TIEMPO" if self.mode == MODE_PVP else "ARENA ONLINE"
+                    self.banner = [title, "Todos contra todos", 2.4, 2.4]
                 else:
                     self.start_wave(1)
             self.camera.update(dt_real, [p.center for p in self.players])
@@ -430,6 +452,8 @@ class Match:
             if pe[0] <= 0:
                 self.pending.remove(pe)
                 self.explode(pe[1], pe[2], pe[3], pe[4])
+        if not self.online_client:
+            self.update_modifiers(dt)
         if not self.over:
             self.mode_logic(dt)
         self.update_extras(dt)
@@ -480,26 +504,55 @@ class Match:
             if hasattr(p, "hurt_t"):
                 p.hurt_t = max(0.0, p.hurt_t - dt)
 
-    def respawn_bot(self, e):
-        e.dead = False
-        e.hp = e.max_hp
-        e.pos = Vector2(self.pick_spawn(e))
-        e.vel = Vector2()
-        e.protect = 2.0
-        e.fled = False
-        e.state = "patrol"
-        e.fuel = e.max_fuel
-        for w in e.weapons:
-            if w:
-                w.ammo, w.reserve = w.mag_cap(), 9999
-        e.sync_rect()
-        e.fx_spawn()
+    def update_modifiers(self, dt):
+        if not self.modifiers:
+            return
+        self.modifier_t += dt
+
+        if self.modifiers.get("meteor_rain") and self.modifier_t >= 6:
+            self.modifier_t = 0
+            x = random.uniform(80, max(81, self.level.pixel_w - 80))
+            y = random.uniform(100, max(101, self.level.pixel_h * 0.45))
+            pos = Vector2(x, y)
+            self.queue_explosion(pos, 0.6, 170, 70, None)
+            self.announce("¡LLUVIA DE METEORITOS!", (255, 140, 60), 36, 1.8)
+
+        if self.modifiers.get("falling_floor"):
+            floor_t = int(self.t * 2)
+            if floor_t > 0 and floor_t % 8 == 0:
+                key = (floor_t, int(self.t))
+                if getattr(self, "_last_floor_step", None) != key:
+                    self._last_floor_step = key
+                    candidates = [
+                        (tx, ty) for ty in range(max(1, self.level.h - 10), self.level.h)
+                        for tx in range(2, self.level.w - 2)
+                        if self.level.char(tx, ty) == "#"
+                    ]
+                    if candidates:
+                        tx, ty = random.choice(candidates)
+                        self.level.remove_tile(tx, ty)
+
+        if self.modifiers.get("zombies") and self.mode in (MODE_ARENA, MODE_PVP, MODE_COOP_STORY):
+            self.zombie_t -= dt
+            if self.zombie_t <= 0:
+                self.zombie_t = 8.0
+                difficulty = Difficulty(0.75, 0.55, 5.0, 0.45, 2.5, 0.2, 900)
+                count = min(4, 1 + len(self.players) // 3)
+                for _ in range(count):
+                    self.spawn_enemy("soldier", difficulty, team=99, weapons=["pistol"], name="Zombie")
 
     def mode_logic(self, dt):
-        if self.mode == MODE_ARENA:
+        if self.mode in (MODE_ARENA, MODE_PVP):
             for p in self.players:
                 if p.dead and p.respawn_t <= 0:
                     p.respawn()
+            if self.mode == MODE_PVP:
+                self.pvp_time -= dt
+                if self.pvp_time <= 0:
+                    self.pvp_time = 0
+                    ranking = sorted(self.players, key=lambda p: (-p.kills, p.deaths))
+                    winner = ranking[0] if ranking else None
+                    self.finish(winner is not None, winner)
             return
         self.update_waves(dt)
         if all(p.eliminated and p.dead for p in self.players):

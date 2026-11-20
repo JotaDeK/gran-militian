@@ -63,19 +63,15 @@ C_DARK = (14, 18, 26)
 # ---------------------------------------------------------------- Modo y mapa
 MODE_STORY = "story"
 MODE_ARENA = "arena_online"
+MODE_PVP = "pvp"
+MODE_COOP_STORY = "coop_story"
 MODES = [MODE_STORY]
 MODE_NAMES = ["Historia"]
 STORY_DURATIONS = [3, 5, 7]
 STORY_WAVES = 10
 DIFFICULTIES = ["Fácil", "Normal", "Difícil"]
 
-MAP_INFO = [
-    ("Puesto Avanzado", "meadow"),
-    ("Cavernas", "cave"),
-    ("Fortaleza", "fortress"),
-    ("Azoteas", "rooftops"),
-    ("Fábrica", "factory"),
-]
+MAP_INFO = [("Puesto Avanzado", "meadow")]
 
 # Mejoras entre oleadas: clave -> (título, descripción)
 UPGRADES = {

@@ -1,4 +1,4 @@
-"""Ruta segura para recursos empaquetados y datos modificables por el usuario."""
+"""rutas seguras para recursos empaquetados y datos modificables."""
 import os
 import sys
 

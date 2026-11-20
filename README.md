@@ -1,68 +1,180 @@
 # Grand-Militia
 
-Shooter 2D con jetpack hecho con **Pygame 2.5+** (Python 3.11+), 1–2 jugadores en el mismo PC.
+Grand-Militia es un shooter 2D con jetpack para Pygame. Incluye Historia para un jugador, Arena/PVP cooperativo en LAN o Internet y un modo cooperativo de oleadas.
 
-```bash
+## Requisitos
+
+- Windows 10/11
+- Python 3.11, 3.12 o 3.13
+- Pygame 2.6.1 o compatible
+
+```powershell
 py -3.13 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe main.py
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
 ```
 
-Python 3.14 no es compatible con la rueda precompilada de Pygame 2.6.1 en Windows; usa Python 3.13 (o 3.11/3.12) con el entorno virtual anterior.
-Al primer arranque se generan solos el atlas de sprites temporal, los 5 mapas y la base de datos `grand-militia.db`.
-Pruebas: `pip install pytest && pytest -q` · Prueba de humo sin ventana: `python tools/smoke.py`
+## Modos y progresión
+
+- **Historia**: supera diez oleadas hasta el jefe dentro del tiempo elegido.
+- **Arena Online**: todos contra todos sin límite de tiempo.
+- **PVP Online**: gana el jugador con más bajas al acabar el tiempo seleccionado por el host.
+- **Historia cooperativa**: los jugadores comparten las oleadas. La cantidad y dificultad de enemigos aumenta con el número de participantes.
+
+Todas las armas están disponibles desde el inicio. No hay niveles ni desbloqueos de armas. Pistola, Uzi, AK-47, Escopeta, Francotiradora, Bazuca, Lanzallamas y Minigun pueden aparecer aleatoriamente dentro de paquetes. Al recoger una caja se reemplaza o añade el arma según la carga actual.
+
+El juego conserva XP y estadísticas generales, pero esto no afecta las armas disponibles.
 
 ## Controles
-| Acción | Teclado + mouse | Mando | Teclado izq. (J1) | Teclado der. (J2) |
-|---|---|---|---|---|
-| Mover | A / D | Palanca izq. | A / D | J / L |
-| Saltar (toque) / Volar (mantener) | W / Espacio | LB / A | W | I |
-| Agacharse | S | Palanca abajo | S | K |
-| Apuntar | Mouse | Palanca der. | Q / E (sube/baja) | U / O |
-| Disparar | Clic izq. | Palanca der. a fondo / RT | F | N |
-| Granada | Clic der. | RB | G | M |
-| Recargar | R | X | R | , |
-| Cambiar / recoger arma | Q / E | Y | T | . |
-| Cuerpo a cuerpo | F | B | C | B |
-| Pausa | Esc | Start | | |
 
-En la pantalla **¿Quién juega?** cada jugador pulsa su botón (clic = teclado+mouse, F = teclado izq., N = teclado der., A = mando). `Enter` asigna automático.
+| Acción | Teclado y mouse | Mando |
+|---|---|---|
+| Mover | A/D | Palanca izquierda |
+| Saltar o volar | W/Espacio | LB/A |
+| Agacharse | S | Palanca abajo |
+| Apuntar | Mouse | Palanca derecha |
+| Disparar | Clic izquierdo | RT |
+| Granada | Clic derecho | RB |
+| Recargar | R | X |
+| Cambiar/recoger arma | Q/E | Y |
+| Cuerpo a cuerpo | F | B |
+| Pausa | Escape | Start |
+| Tabla PVP K/D | Mantener Tab | - |
 
-## Modos
-- **Supervivencia**: 10 oleadas por mapa, jefe en la 10 (Comandante). 3 vidas. Entre oleadas eliges 1 de 3 mejoras. Vencer al jefe desbloquea el siguiente mapa. En coop un compañero vivo revive al caído.
-- **Combate a muerte**: primero a 20 bajas o más bajas en 5 min. 1P contra 3 bots (dificultad elegible); 2P duelo 1 vs 1.
-- **Práctica**: sin derrota, todas las armas, blancos que reaparecen.
+## Online
 
-Progreso: cada partida da XP → niveles → armas nuevas (Pistola/Uzi → AK-47 → Escopeta → Francotiradora → Bazuca → Lanzallamas → Minigun).
-Detalles de "feeling": cabezazos (x1.5), rachas de bajas, hit-stop, cámara con zoom/shake, retroceso, partículas aditivas, láser del francotirador, cuenta regresiva, cámara que aleja el zoom en 2P, etc.
+En el menú principal entra en **Online**.
 
-## Cómo poner TUS sprites (atlas)
-Todo el arte se pide por nombre a `sprites.py` (clase `Atlas`). El atlas es:
-- `assets/img/atlas.png` – la hoja de sprites,
-- `assets/img/atlas.json` – dónde está cada sprite:
-```json
-"p1_idle": {"rect": [x, y, w, h], "pivot": [px, py], "scale": 1.0, "points": {"shoulder": [x, y]}}
+- **Nickname**: editable antes de crear o unir una sala. Se guarda en `options.json`.
+- **Crear Sala (Host)**: abre el puerto UDP local `5555`.
+- **Dirección del Host**: acepta `127.0.0.1:5555`, una IP LAN o un dominio dinámico como `juego.at.playit.gg:12345`.
+- **Lobby**: muestra hasta 10 jugadores. Solo el host puede iniciar.
+
+Todos los modos online usan el mapa principal **Puesto Avanzado**. Los mapas adicionales no existen en el flujo final.
+
+### Lobby desplazable
+
+Las opciones del host están en un panel lateral independiente. Se puede navegar:
+
+- con la rueda del mouse;
+- con el deslizador lateral;
+- con W/S o las flechas arriba/abajo;
+- con las acciones normales del menú y el mando.
+
+El panel mantiene visible la opción seleccionada.
+
+### Modos PVP y cooperativo
+
+- PVP admite 3, 5, 10 o 15 minutos.
+- Arena/PVP reaparecen jugadores en 2.5 segundos.
+- La tabla K/D se mantiene visible mientras se pulsa `Tab`.
+- Historia cooperativa adapta oleadas, enemigos y dificultad al número de participantes.
+
+### Modificadores del host
+
+- Granadas infinitas.
+- Vuelo infinito.
+- Lluvia periódica de meteoritos.
+- Suelo que cae.
+- Oleadas de zombies.
+- Armas con impactos explosivos.
+- Bazuca secundaria para todos.
+- Vida al 50%, 75%, 100%, 150% o 200%.
+
+## Prueba local de varias ventanas
+
+```powershell
+Start-Process .\.venv\Scripts\python.exe -ArgumentList "main.py"
+Start-Process .\.venv\Scripts\python.exe -ArgumentList "main.py"
 ```
-`rect` = posición en la hoja · `pivot` = punto de anclaje (cuerpo: **pies**, arma: **empuñadura**, brazo: **hombro**) · `scale` = escala propia (útil para arte grande) · `points` = puntos extra (`shoulder` en el cuerpo, `hand` en el brazo, `muzzle` en el arma = boca del cañón). `global_scale` escala todo. Las animaciones se definen en `"animations": {"p1_run": {"frames": [...], "fps": 12}}`.
 
-**Hoja suelta con sprites sin cuadrícula (como la de referencia):**
-```bash
-python tools/slice_sheet.py mi_hoja.png --out borrador.json --preview preview.png --merge 6
+1. En la primera ventana crea la sala.
+2. En las demás escribe `127.0.0.1:5555` y únete.
+3. El host configura el modo y los modificadores.
+4. El host inicia la partida.
+
+## Puerta a Internet
+
+El host mantiene el juego abierto y reenvía o expone UDP `5555` mediante Playit u otro túnel. Comparte la dirección completa que entrega el túnel. El cliente la introduce en **Dirección del Host**. Se recomienda permitir el programa en Windows Defender.
+
+## Arquitectura
+
+### Entrada y ciclo principal
+
+- `main.py`: inicia `Game`.
+- `game.py`: estados del juego, menús, lobby, bucle y coordinación.
+- `input_handler.py`: teclado, mouse y mando.
+
+### Mundo y presentación
+
+- `settings.py`: constantes, rutas, resolución y modos.
+- `paths.py`: recursos y datos persistentes compatibles con desarrollo y PyInstaller.
+- `mapgen.py`: genera únicamente `Puesto Avanzado`.
+- `level.py`: carga mapas, colisiones, spawns y fondo.
+- `sprites.py`: atlas PNG/JSON y animaciones.
+- `camera.py`: seguimiento grupal, zoom dinámico y sacudida.
+- `ui.py`: menú, scroll, HUD y tabla PVP.
+- `particles.py`: partículas y efectos visuales.
+- `audio.py`: efectos sintetizados y alternancia de `01.mp3`/`02.mp3`.
+
+### Entidades y combate
+
+- `character.py`: movimiento, vida, jetpack y combate base.
+- `player.py`: jugador controlado localmente o representado por red.
+- `enemy.py`: enemigos, jefe y zombies.
+- `weapon.py`: definición de las ocho armas disponibles.
+- `bullet.py`: balas, llamas, cohetes y granadas.
+- `items.py`: cajas de armas y objetos.
+- `match.py`: reglas, oleadas, PVP, cooperativo y modificadores.
+
+### Datos y red
+
+- `database.py`: SQLite para XP, estadísticas y partidas.
+- `network.py`: `GameHost` y `GameClient`, UDP no bloqueante.
+- `options.json`: volumen, pantalla completa, nombre local y nickname online.
+
+### Flujo UDP
+
+1. El cliente envía `HELLO` con nickname.
+2. El host asigna `player_id`, devuelve `WELCOME` y difunde `LOBBY`.
+3. Los clientes mantienen heartbeats cada 0.5 segundos.
+4. En partida envían `INPUT` por frame.
+5. El host simula a 60 FPS.
+6. `STATE` contiene posiciones, vida, arma, ángulo, estado y balas.
+7. Los estados se comprimen con `zlib` y llegan aproximadamente a 30 Hz.
+8. Sin actividad durante 5 segundos, el host elimina al jugador desconectado.
+
+### Autoridad de partida
+
+El host ejecuta física, daño y reglas. Los clientes muestran snapshots interpolados y siguen enviando entradas. Las partículas locales no son autoritativas.
+
+## Rutas y recursos
+
+- Recursos empaquetados: `assets/`.
+- Base de datos y opciones: junto al `.exe` en distribuciones o en la raíz en desarrollo.
+- Atlas temporal: `assets/img/atlas.png` y `assets/img/atlas.json`.
+- Mapa: `assets/maps/map1.json`.
+- Música: `assets/snd/01.mp3` y `assets/snd/02.mp3`.
+
+`paths.py` separa rutas dentro de PyInstaller de rutas modificables por el usuario.
+
+## Compilar `.exe`
+
+```powershell
+.\build_exe.bat
 ```
-Detecta cada sprite, devuelve sus rects (`sprite_000`…) y una vista previa numerada. Renómbralos en el JSON con los nombres de abajo.
 
-Nombres que usa el juego (el que falte se dibuja como cuadro magenta y avisa en consola):
-- Personajes, para cada `skin` en `p1, p2, soldier, sniper, flyer, heavy, boss`: `{skin}_idle`, `{skin}_air`, `{skin}_run_0..3`, `{skin}_arm`; animaciones `{skin}_run|idle|air`.
-- Armas: `wpn_pistol, wpn_uzi, wpn_ak47, wpn_shotgun, wpn_sniper, wpn_bazooka, wpn_flamethrower, wpn_minigun`.
-- Proyectiles/UI: `bullet, bullet_enemy, pellet, rocket, grenade, crosshair`.
-- Objetos: `item_medkit, item_ammo, item_shield, item_nitro, item_ghost, item_crate, barrel`.
-- Tiles por tema (`meadow, cave, fortress, rooftops, factory`): `tile_top_<tema>`, `tile_fill_<tema>`; cintas: `tile_conv_r_0/1`, `tile_conv_l_0/1` (se reescalan a 32×32).
+El script usa `.venv`, instala PyInstaller si hace falta, limpia compilaciones anteriores y crea:
 
-Para regenerar el atlas temporal: `python tools/make_placeholder_atlas.py`.
-Sonidos: se sintetizan por código; para usar los tuyos pon `assets/snd/<nombre>.wav|ogg` (p. ej. `shoot_ak47.wav`, `explosion.wav`, `music_menu.ogg`, `music_map1.ogg`, `music_boss.ogg`).
+```text
+dist\Grand-Militia\Grand-Militia.exe
+```
 
-## Mapas
-`assets/maps/map1..5.json` son cuadrículas de texto editables (`.` vacío, `#` sólido, `>` `<` cintas). Se regeneran con `python mapgen.py`.
+Distribuye toda la carpeta `dist\Grand-Militia\`, no solo el `.exe`.
 
-## Arquitectura (GDD §11)
-`main.py` → `game.py` (estados + bucle 60 FPS) · `settings.py` · `input_handler.py` · `player.py`/`enemy.py` (sobre `character.py`) · `weapon.py`/`bullet.py` · `level.py` · `camera.py` · `particles.py` · `ui.py` · `audio.py` · `database.py` (SQLite) · extras: `match.py` (reglas de la partida), `items.py`, `sprites.py`, `mapgen.py`, `tools/`.
+## Pruebas
+
+```powershell
+python -m pytest -q
+python tools\smoke.py
+```

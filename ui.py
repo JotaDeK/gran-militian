@@ -91,12 +91,22 @@ class MItem:
 
 class Menu:
     def __init__(self, items, title=None, center=(SCREEN_W // 2, 400), width=480, item_h=50, gap=10, audio=None,
-                 on_back=None, sel=0):
+                 on_back=None, sel=0, scrollable=False, viewport=None):
         self.items, self.title, self.audio, self.on_back = items, title, audio, on_back
         self.width, self.item_h, self.gap = width, item_h, gap
         total = len(items) * (item_h + gap) - gap
         top = center[1] - total // 2
         self.rects = [pygame.Rect(center[0] - width // 2, top + i * (item_h + gap), width, item_h) for i in range(len(items))]
+        self.scrollable = scrollable
+        self.viewport = pygame.Rect(viewport) if viewport else None
+        self.scroll = 0
+        self.scroll_max = 0
+        if self.viewport and self.rects:
+            content_top = self.rects[0].top
+            content_bottom = self.rects[-1].bottom
+            self.scroll_max = max(0, content_bottom - self.viewport.bottom,
+                                  content_top - self.viewport.top)
+        self.base_rects = [r.copy() for r in self.rects]
         self.sel = min(sel, len(items) - 1)
         self.editing = False
         self._latch = {}
@@ -106,6 +116,25 @@ class Menu:
         if self.audio:
             self.audio.play(n, 0.8)
 
+    def visible_rects(self):
+        if not self.scrollable or not self.viewport:
+            return self.base_rects
+        return [r.move(0, -self.scroll) for r in self.base_rects]
+
+    def ensure_selected_visible(self):
+        if not self.scrollable or not self.viewport or not self.base_rects:
+            return
+        r = self.base_rects[self.sel].move(0, -self.scroll)
+        if r.top < self.viewport.top:
+            self.scroll = max(0, self.scroll - (self.viewport.top - r.top))
+        elif r.bottom > self.viewport.bottom:
+            self.scroll = min(self.scroll_max, self.scroll + (r.bottom - self.viewport.bottom))
+
+    def set_scroll(self, amount):
+        if not self.scrollable:
+            return
+        self.scroll = max(0, min(self.scroll_max, self.scroll + amount))
+
     def move(self, d):
         n = len(self.items)
         for _ in range(n):
@@ -113,6 +142,7 @@ class Menu:
             if self.items[self.sel].enabled:
                 break
         self._snd("ui_move")
+        self.ensure_selected_visible()
 
     def change(self, d):
         it = self.items[self.sel]
@@ -144,13 +174,16 @@ class Menu:
             it.action()
 
     def handle(self, e):
+        if e.type == pygame.MOUSEWHEEL and self.scrollable:
+            # rueda arriba/abajo con desplazamiento suave por pasos.
+            self.set_scroll(-e.y * 38)
         if e.type == pygame.MOUSEMOTION:
-            for i, r in enumerate(self.rects):
+            for i, r in enumerate(self.visible_rects()):
                 if r.collidepoint(e.pos) and i != self.sel and self.items[i].enabled:
                     self.sel = i
                     self._snd("ui_move")
         elif e.type == pygame.MOUSEBUTTONDOWN and e.button == 1:
-            for i, r in enumerate(self.rects):
+            for i, r in enumerate(self.visible_rects()):
                 if r.collidepoint(e.pos) and self.items[i].enabled:
                     self.sel = i
                     it = self.items[i]
@@ -208,7 +241,10 @@ class Menu:
         self.t += dt
         if self.title:
             draw_text(surf, self.title, 40, C_WHITE, (SCREEN_W // 2, self.rects[0].top - 52), "center")
-        for i, (it, r) in enumerate(zip(self.items, self.rects)):
+        visible = self.visible_rects()
+        for i, (it, r) in enumerate(zip(self.items, visible)):
+            if self.viewport and not self.viewport.colliderect(r):
+                continue
             sel = i == self.sel
             col = C_ORANGE if sel else C_SLATE
             if not it.enabled:
@@ -236,6 +272,13 @@ class Menu:
                 caret = "_" if (self.editing and sel and int(self.t * 2) % 2 == 0) else ""
                 draw_text(surf, f"{it.label}:", 21, tc, (rr.x + 16, rr.centery), "midleft", outline=None)
                 draw_text(surf, it.text + caret, 22, tc, (rr.right - 130, rr.centery), "center", outline=None)
+        if self.scrollable and self.scroll_max > 0 and self.viewport:
+            # deslizador lateral visible para saber dónde está la lista.
+            track = pygame.Rect(self.viewport.right + 12, self.viewport.top, 10, self.viewport.height)
+            pygame.draw.rect(surf, (28, 36, 46), track, border_radius=5)
+            thumb_h = max(34, int(track.h * track.h / (track.h + self.scroll_max)))
+            thumb_y = track.y + int((track.h - thumb_h) * (self.scroll / self.scroll_max))
+            pygame.draw.rect(surf, C_ORANGE, (track.x, thumb_y, track.w, thumb_h), border_radius=5)
 
 
 # ------------------------------------------------------------------ fondo del menú
@@ -338,10 +381,19 @@ def draw_hud(surf, m):
     panel(surf, (SCREEN_W // 2 - 150, 12, 300, 66), C_SLATE, 215, 12, (60, 80, 100))
     cx = SCREEN_W // 2
     n = len([e for e in m.enemies if not e.dead]) + len(m.queue)
-    draw_text(surf, f"HISTORIA · OLEADA {max(1, m.wave)} / {STORY_WAVES}", 24, C_WHITE, (cx, 32), "center")
-    remaining = max(0, int(m.story_seconds - m.t))
-    draw_text(surf, f"Enemigos: {n}     {fmt_time(m.t)} / {fmt_time(m.story_seconds)}",
-              17, (200, 215, 230), (cx, 60), "center")
+    if m.mode == "pvp":
+        draw_text(surf, "PVP POR TIEMPO", 24, C_WHITE, (cx, 32), "center")
+        draw_text(surf, f"Tiempo {fmt_time(m.pvp_time)}", 17, C_YELLOW, (cx, 60), "center")
+    elif m.mode == "coop_story":
+        draw_text(surf, f"COOPERATIVO · OLEADA {max(1, m.wave)} / {STORY_WAVES}", 22, C_WHITE, (cx, 32), "center")
+        draw_text(surf, f"Enemigos: {n}     Jugadores: {len(m.players)}", 17, (200, 215, 230), (cx, 60), "center")
+    elif m.mode == "arena_online":
+        draw_text(surf, "ARENA ONLINE", 24, C_WHITE, (cx, 32), "center")
+        draw_text(surf, f"Jugadores: {len(m.players)}", 17, (200, 215, 230), (cx, 60), "center")
+    else:
+        draw_text(surf, f"HISTORIA · OLEADA {max(1, m.wave)} / {STORY_WAVES}", 24, C_WHITE, (cx, 32), "center")
+        draw_text(surf, f"Enemigos: {n}     {fmt_time(m.t)} / {fmt_time(m.story_seconds)}",
+                  17, (200, 215, 230), (cx, 60), "center")
     # jefe
     b = m.boss
     if b is not None and not b.dead:
