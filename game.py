@@ -15,8 +15,10 @@ from audio import Audio
 from database import Database
 from input_handler import InputManager
 from match import Match
+from network import GameHost, GameClient
+from input_handler import InputState
 from settings import (C_BLUE, C_DARK, C_GREEN, C_ORANGE, C_PANEL, C_RED, C_SLATE, C_WHITE, C_YELLOW, DIFFICULTIES,
-                      FPS, MAP_INFO, MODE_STORY, MODE_NAMES, MODES, STORY_DURATIONS, OPTIONS_FILE,
+                      FPS, MAP_INFO, MODE_ARENA, MODE_STORY, MODE_NAMES, MODES, STORY_DURATIONS, OPTIONS_FILE,
                       PAD_BTN_START, SCREEN_H, SCREEN_W, TITLE, xp_to_next)
 from sprites import Atlas
 from ui import (MItem, Menu, MenuBackground, bar, draw_hud, draw_text, draw_title, draw_upgrade, fmt_time, panel,
@@ -24,6 +26,32 @@ from ui import (MItem, Menu, MenuBackground, bar, draw_hud, draw_text, draw_titl
 from weapon import WEAPON_ORDER, WEAPONS
 
 DEFAULT_OPTS = dict(music=0.5, sfx=0.8, shake=True, fullscreen=False, name1="JUGADOR 1")
+
+
+class RemoteDevice:
+    uses_mouse = False
+
+    def __init__(self):
+        self.input = {}
+
+    def set_input(self, inp):
+        self.input = inp or {}
+
+    def poll(self, dt):
+        state = InputState()
+        inp = self.input
+        state.move = float(inp.get("move", 0.0))
+        state.jump = bool(inp.get("jump", False))
+        state.jet = bool(inp.get("jet", False))
+        state.crouch = bool(inp.get("crouch", False))
+        state.aim_angle = float(inp.get("aim_angle", 0.0))
+        state.fire = bool(inp.get("fire", False))
+        state.grenade = bool(inp.get("grenade", False))
+        state.reload = bool(inp.get("reload", False))
+        state.swap = bool(inp.get("swap", False))
+        state.melee = bool(inp.get("melee", False))
+        state.pickup = bool(inp.get("pickup", False))
+        return state
 
 
 def load_options():
@@ -55,11 +83,17 @@ class Game:
         self.clock = pygame.time.Clock()
         self.loading("Preparando sprites y mapas...")
         from tools.make_placeholder_atlas import generate
+        from paths import resource_path, user_data_path
         from settings import ATLAS_JSON, ATLAS_PNG
-        if not (os.path.exists(ATLAS_PNG) and os.path.exists(ATLAS_JSON)):
-            generate()
         mapgen.ensure_maps()
-        self.atlas = Atlas()
+        if os.path.exists(ATLAS_PNG) and os.path.exists(ATLAS_JSON):
+            atlas_png, atlas_json = ATLAS_PNG, ATLAS_JSON
+        else:
+            atlas_png = user_data_path("assets/img/atlas.png")
+            atlas_json = user_data_path("assets/img/atlas.json")
+            if not (os.path.exists(atlas_png) and os.path.exists(atlas_json)):
+                generate(atlas_png, atlas_json)
+        self.atlas = Atlas(atlas_png, atlas_json)
         self.loading("Sintetizando sonidos...")
         self.audio = Audio(self.opts["music"], self.opts["sfx"])
         self.db = Database()
@@ -78,7 +112,68 @@ class Game:
         self.keys_down = set()
         self.results = None
         self.last_setup = None
+        self.online_host = None
+        self.online_client = None
+        self.online_nickname = "Jugador"
+        self.online_address = "127.0.0.1:5555"
+        self.online_selected_map = 0
         self.go("menu")
+
+    def build_online_lobby(self):
+        self.state = "online_lobby"
+        items = []
+        if self.online_host:
+            items.append(MItem("Mapa", "select", options=[m[0] for m in MAP_INFO],
+                               index=self.online_selected_map,
+                               on_change=lambda i: setattr(self, "online_selected_map", i)))
+            items.append(MItem("Iniciar Partida", action=self.start_online_host_match))
+        items.append(MItem("Volver / Cerrar Sala", action=self.leave_online_lobby))
+        self.menu = Menu(items, title="LOBBY ARENA", center=(SCREEN_W // 2, 560),
+                         width=560, item_h=46, gap=9, audio=self.audio,
+                         on_back=self.leave_online_lobby)
+
+    def leave_online_lobby(self):
+        self.close_online()
+        self.go("menu")
+
+    def start_online_host_match(self):
+        if not self.online_host:
+            return
+        lobby = self.online_host.lobby_list()
+        pcfgs = []
+        remote_devices = {}
+        for player in lobby:
+            pid = player["id"]
+            if pid == 0:
+                pcfgs.append(dict(name=player["nickname"], device=self.inputs.make("kbm"),
+                                  weapon="ak47", idx=0))
+            else:
+                device = RemoteDevice()
+                remote_devices[pid] = device
+                pcfgs.append(dict(name=player["nickname"], device=device,
+                                  weapon="ak47", idx=len(pcfgs)))
+        unlocked = list(WEAPON_ORDER)
+        self.match = Match(self, MODE_ARENA, self.online_selected_map, pcfgs, 1, unlocked,
+                           duration_minutes=0)
+        self.match.remote_devices = remote_devices
+        self.state = "match"
+        self.online_host.start_match(self.online_selected_map)
+
+    def start_online_client_match(self, lobby, map_id):
+        pcfgs = []
+        local_idx = self.online_client.player_id
+        for i, player in enumerate(lobby):
+            pid = player["id"]
+            if pid == local_idx:
+                device = self.inputs.make("kbm")
+            else:
+                device = RemoteDevice()
+            pcfgs.append(dict(name=player["nickname"], device=device, weapon="ak47", idx=i))
+        unlocked = list(WEAPON_ORDER)
+        self.match = Match(self, MODE_ARENA, map_id, pcfgs, 1, unlocked,
+                           duration_minutes=0, online_client=True)
+        self.match.client_player_id = local_idx
+        self.state = "match"
 
     # ------------------------------------------------------------ utilidades
     def loading(self, text):
@@ -126,10 +221,50 @@ class Game:
         c = self.cfg
         items = [
             MItem("JUGAR", action=lambda: self.go("setup")),
+            MItem("ONLINE", action=self.build_online),
             MItem("OPCIONES", action=lambda: self.go("options")),
             MItem("SALIR", action=lambda: setattr(self, "running", False)),
         ]
         self.menu = Menu(items, center=(SCREEN_W // 2, 460), width=460, audio=self.audio)
+
+    def build_online(self):
+        self.state = "online"
+        items = [
+            MItem("Nickname", "text", text=self.online_nickname, on_change=lambda v: setattr(self, "online_nickname", v), maxlen=20),
+            MItem("Crear Sala (Host)", action=self.create_online_host),
+            MItem("Dirección del Host", "text", text=self.online_address,
+                  on_change=lambda v: setattr(self, "online_address", v), maxlen=80),
+            MItem("Unirse a Sala", action=self.join_online),
+            MItem("Volver", action=lambda: self.go("menu")),
+        ]
+        self.menu = Menu(items, title="ONLINE", center=(SCREEN_W // 2, 420), width=560,
+                         item_h=46, gap=9, audio=self.audio,
+                         on_back=lambda: self.go("menu"))
+
+    def create_online_host(self):
+        self.close_online()
+        self.online_host = GameHost(5555, 10)
+        self.online_host.set_host_nickname(self.online_nickname)
+        self.online_client = None
+        self.build_online_lobby()
+
+    def join_online(self):
+        self.close_online()
+        self.online_client = GameClient()
+        try:
+            self.online_client.connect(self.online_address, self.online_nickname)
+            self.build_online_lobby()
+        except Exception as e:
+            self.online_client = None
+            self.flash(f"No se pudo conectar: {e}")
+
+    def close_online(self):
+        if self.online_host:
+            self.online_host.close()
+        if self.online_client:
+            self.online_client.close()
+        self.online_host = None
+        self.online_client = None
 
     def build_setup(self, sel=0):
         c = self.cfg
@@ -240,12 +375,21 @@ class Game:
         if e.type == pygame.KEYDOWN and e.key == pygame.K_F11:
             self._set_opt("fullscreen", not self.opts["fullscreen"])
             return
-        getattr(self, f"ev_{self.state}")(e)
+        handler = getattr(self, f"ev_{self.state}", None)
+        if handler is None:
+            self.go("menu")
+            return
+        if self.menu is None and self.state in ("menu", "setup", "options", "online", "online_lobby", "results"):
+            self.go("menu")
+            return
+        handler(e)
 
     def ev_menu(self, e):
         self.menu.handle(e)
 
     ev_setup = ev_options = ev_menu
+    ev_online = ev_menu
+    ev_online_lobby = ev_menu
 
     def ev_results(self, e):
         self.menu.handle(e)
@@ -335,13 +479,46 @@ class Game:
         mt, txt = self.msg[1], self.msg[0]
         self.msg = (txt, max(0.0, mt - dt))
         st = self.state
+        if st == "online_lobby":
+            if self.online_host:
+                self.online_host.poll()
+            elif self.online_client:
+                self.online_client.poll()
+                if self.online_client.state == "PLAYING" and self.match is None:
+                    self.start_online_client_match(
+                        self.online_client.lobby,
+                        self.online_client.map_id,
+                    )
         if st == "match" and self.match:
             m = self.match
+            if m.mode == MODE_ARENA and self.online_host:
+                self.online_host.poll()
+                for pid, device in getattr(m, "remote_devices", {}).items():
+                    device.set_input(self.online_host.inputs.get(pid, {}))
+            elif m.mode == MODE_ARENA and self.online_client:
+                self.online_client.poll()
+                if self.online_client.last_snapshot:
+                    m.apply_snapshot(self.online_client.last_snapshot)
+                    local = m.players[self.online_client.player_id] if self.online_client.player_id < len(m.players) else None
+                    if local:
+                        inp = local.device.poll(dt)
+                        self.online_client.send_input({
+                            "move": inp.move, "jump": inp.jump, "jet": inp.jet,
+                            "crouch": inp.crouch, "aim_angle": inp.aim_angle,
+                            "fire": inp.fire, "grenade": inp.grenade,
+                            "reload": inp.reload, "swap": inp.swap,
+                            "melee": inp.melee, "pickup": inp.pickup,
+                        })
             show_cursor = self.paused or m.phase == "upgrade" or any(not p.device.uses_mouse for p in m.players) and False
             has_mouse = any(getattr(p.device, "uses_mouse", False) for p in m.players)
             pygame.mouse.set_visible(self.paused or m.phase == "upgrade" or not has_mouse)
             if not self.paused:
-                m.update(dt)
+                if m.mode == MODE_ARENA and self.online_client:
+                    m.fx.update(dt)
+                else:
+                    m.update(dt)
+                if m.mode == MODE_ARENA and self.online_host:
+                    self.online_host.send_snapshot(m)
                 if m.finished:
                     self.finish_match()
 
@@ -349,7 +526,7 @@ class Game:
     def draw(self, dt):
         s = self.screen
         st = self.state
-        if st in ("menu", "setup", "options", "results"):
+        if st in ("menu", "online", "online_lobby", "setup", "options", "results"):
             self.bg.draw(s, dt)
             panel(s, (0, 0, SCREEN_W, SCREEN_H), (6, 10, 18), 30 if st == "menu" else 140, 0)
         getattr(self, f"dr_{st}")(s, dt)
@@ -360,6 +537,24 @@ class Game:
 
     def dr_menu(self, s, dt):
         draw_title(s, self.t)
+        self.menu.draw(s, dt)
+
+    dr_online = dr_menu
+
+    def dr_online_lobby(self, s, dt):
+        draw_title(s, self.t, "LOBBY ARENA")
+        if self.online_host:
+            lobby = self.online_host.lobby_list()
+            status = f"Host · Puerto UDP local: 5555 · Jugadores: {len(lobby)}/10"
+        elif self.online_client:
+            lobby = self.online_client.lobby
+            status = f"Cliente · Estado: {self.online_client.state} · Jugadores: {len(lobby)}/10"
+        else:
+            lobby, status = [], "Desconectado"
+        draw_text(s, status, 18, C_YELLOW, (SCREEN_W // 2, 190), "center")
+        for i, player in enumerate(lobby[:10]):
+            label = f"{player['id']}  {player['nickname']}" + ("  (HOST)" if player["is_host"] else "")
+            draw_text(s, label, 24, C_WHITE, (SCREEN_W // 2, 240 + i * 32), "center")
         self.menu.draw(s, dt)
 
     def dr_setup(self, s, dt):
@@ -381,6 +576,16 @@ class Game:
             return
         m.draw(s)
         draw_hud(s, m)
+        if m.mode == MODE_ARENA and pygame.key.get_pressed()[pygame.K_TAB]:
+            panel(s, (SCREEN_W // 2 - 210, 110, 420, 40 + len(m.players) * 34),
+                  C_PANEL, 225, 10, C_SLATE)
+            draw_text(s, "JUGADOR", 20, C_YELLOW, (SCREEN_W // 2 - 190, 125))
+            draw_text(s, "K/D", 20, C_YELLOW, (SCREEN_W // 2 + 150, 125), "topright")
+            for i, p in enumerate(sorted(m.players, key=lambda x: (-x.kills, x.deaths))):
+                y = 160 + i * 34
+                draw_text(s, p.name, 18, C_WHITE, (SCREEN_W // 2 - 190, y))
+                draw_text(s, f"{p.kills}/{p.deaths}", 18, C_WHITE,
+                          (SCREEN_W // 2 + 150, y), "topright")
         if m.phase == "upgrade":
             draw_upgrade(s, m, self.up_sel, self.t)
         if m.over:

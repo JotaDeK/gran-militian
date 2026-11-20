@@ -1,16 +1,18 @@
 """Constantes y configuración global de Grand-Militia."""
 import os
+from paths import resource_path, user_data_path
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-ASSETS_DIR = os.path.join(BASE_DIR, "assets")
-IMG_DIR = os.path.join(ASSETS_DIR, "img")
-SND_DIR = os.path.join(ASSETS_DIR, "snd")
-MAP_DIR = os.path.join(ASSETS_DIR, "maps")
-ATLAS_PNG = os.path.join(IMG_DIR, "atlas.png")
-ATLAS_JSON = os.path.join(IMG_DIR, "atlas.json")
-LEGACY_DB_FILE = os.path.join(BASE_DIR, "militia.db")
-DB_FILE = os.path.join(BASE_DIR, "grand-militia.db")
-OPTIONS_FILE = os.path.join(BASE_DIR, "options.json")
+ASSETS_DIR = resource_path("assets")
+IMG_DIR = resource_path("assets/img")
+SND_DIR = resource_path("assets/snd")
+MAP_RESOURCE_DIR = resource_path("assets/maps")
+MAP_DIR = user_data_path("assets/maps")
+ATLAS_PNG = resource_path("assets/img/atlas.png")
+ATLAS_JSON = resource_path("assets/img/atlas.json")
+LEGACY_DB_FILE = user_data_path("militia.db")
+DB_FILE = user_data_path("grand-militia.db")
+OPTIONS_FILE = user_data_path("options.json")
 
 TITLE = "Grand-Militia"
 SCREEN_W, SCREEN_H = 1280, 720
@@ -60,13 +62,20 @@ C_DARK = (14, 18, 26)
 
 # ---------------------------------------------------------------- Modo y mapa
 MODE_STORY = "story"
+MODE_ARENA = "arena_online"
 MODES = [MODE_STORY]
 MODE_NAMES = ["Historia"]
 STORY_DURATIONS = [3, 5, 7]
 STORY_WAVES = 10
 DIFFICULTIES = ["Fácil", "Normal", "Difícil"]
 
-MAP_INFO = [("Puesto Avanzado", "meadow")]
+MAP_INFO = [
+    ("Puesto Avanzado", "meadow"),
+    ("Cavernas", "cave"),
+    ("Fortaleza", "fortress"),
+    ("Azoteas", "rooftops"),
+    ("Fábrica", "factory"),
+]
 
 # Mejoras entre oleadas: clave -> (título, descripción)
 UPGRADES = {

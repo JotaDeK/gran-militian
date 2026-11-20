@@ -152,9 +152,12 @@ def map5():
 
 
 def ensure_maps():
-    if os.path.exists(os.path.join(MAP_DIR, "map1.json")):
-        return
-    map1()
+    os.makedirs(MAP_DIR, exist_ok=True)
+    generators = (map1, map2, map3, map4, map5)
+    for idx, generator in enumerate(generators, 1):
+        path = os.path.join(MAP_DIR, f"map{idx}.json")
+        if not os.path.exists(path):
+            generator()
 
 
 if __name__ == "__main__":

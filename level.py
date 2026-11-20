@@ -7,7 +7,7 @@ import random
 import pygame
 from pygame.math import Vector2
 
-from settings import MAP_DIR, MAP_INFO, TILE
+from settings import MAP_DIR, MAP_RESOURCE_DIR, MAP_INFO, TILE
 
 SOLID = set("#><")
 
@@ -154,7 +154,10 @@ class Background:
 # ------------------------------------------------------------------ nivel
 class Level:
     def __init__(self, index, atlas):
-        with open(os.path.join(MAP_DIR, f"map{index + 1}.json"), encoding="utf-8") as f:
+        resource_file = os.path.join(MAP_RESOURCE_DIR, f"map{index + 1}.json")
+        generated_file = os.path.join(MAP_DIR, f"map{index + 1}.json")
+        map_file = resource_file if os.path.exists(resource_file) else generated_file
+        with open(map_file, encoding="utf-8") as f:
             data = json.load(f)
         self.index = index
         self.name = data["name"]

@@ -6,7 +6,7 @@ from pygame.math import Vector2
 
 from character import Character
 from items import Item
-from settings import LIVES, PLAYER_HP, RESPAWN_TIME
+from settings import LIVES, MODE_ARENA, PLAYER_HP, RESPAWN_TIME
 from ui import draw_text
 from weapon import WEAPONS
 
@@ -16,7 +16,7 @@ class Player(Character):
 
     def __init__(self, match, cfg, idx, spawn):
         skin = "p1"
-        team = 0
+        team = -(idx + 1) if match.mode == MODE_ARENA else (0 if idx == 0 else 1)
         super().__init__(match, spawn, skin, team, cfg["name"], PLAYER_HP)
         self.idx = idx
         self.device = cfg["device"]
@@ -93,7 +93,7 @@ class Player(Character):
 
     def die(self, killer):
         super().die(killer)
-        self.respawn_t = RESPAWN_TIME
+        self.respawn_t = 2.5 if self.match.mode == MODE_ARENA else RESPAWN_TIME
         if self.lives is not None:
             self.lives -= 1
             if self.lives <= 0:

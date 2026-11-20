@@ -11,13 +11,13 @@ from items import Barrel, Item
 from level import Level
 from particles import ParticleSystem
 from player import Player
-from settings import (MODE_STORY, SCREEN_H, SCREEN_W, STORY_WAVES,
+from settings import (MODE_ARENA, MODE_STORY, SCREEN_H, SCREEN_W, STORY_WAVES,
                       UPGRADES)
 from weapon import WEAPON_ORDER
 
 
 class Match:
-    def __init__(self, game, mode, map_index, pcfgs, diff_idx=1, unlocked=None, duration_minutes=5):
+    def __init__(self, game, mode, map_index, pcfgs, diff_idx=1, unlocked=None, duration_minutes=5, online_client=False):
         self.game = game
         self.atlas, self.audio, self.opts = game.atlas, game.audio, game.opts
         self.mode, self.map_index, self.diff_idx = mode, map_index, diff_idx
@@ -32,6 +32,8 @@ class Match:
         self.duration_minutes = duration_minutes
         self.story_seconds = duration_minutes * 60
         self.story_round_timer = 0.0
+        self.online_client = online_client
+        self.remote_devices = {}
         self.players, self.enemies = [], []
         self.bullets, self.grenades, self.items, self.barrels = [], [], [], []
         self.pending = []
@@ -54,6 +56,10 @@ class Match:
         self.hurt_flash = 0.0
         self.duration = 0.0
         self.upgrade_list, self.upgrade_i, self.upgrade_choices = [], 0, []
+        if mode == MODE_ARENA:
+            self.infinite_lives = True
+            self.phase, self.phase_t = "play", 0.0
+            self.unlocked = list(WEAPON_ORDER)
         for i, c in enumerate(pcfgs):
             self.players.append(Player(self, c, i, self.level.player_spawns[i % len(self.level.player_spawns)]))
         for p in self.level.barrel_spawns:
@@ -317,6 +323,42 @@ class Match:
                     q.respawn_t = 0
             self.start_wave(self.wave + 1)
 
+    def build_snapshot(self):
+        players = []
+        for p in self.players:
+            weapon = p.weapon.d.key if p.weapon else "pistol"
+            players.append([
+                p.idx, round(p.pos.x, 1), round(p.pos.y, 1),
+                round(p.hp, 1), weapon, round(p.aim, 3),
+                "dead" if p.dead else ("run" if abs(p.vel.x) > 20 else "idle"),
+                int(p.kills), int(p.deaths), bool(p.dead),
+                round(p.respawn_t, 1),
+            ])
+        bullets = [
+            [round(b.pos.x, 1), round(b.pos.y, 1), getattr(b, "sprite", "bullet")]
+            for b in self.bullets if not b.dead
+        ][:120]
+        return {"p": players, "b": bullets, "t": round(self.t, 2)}
+
+    def apply_snapshot(self, snapshot):
+        if not isinstance(snapshot, dict):
+            return
+        by_id = {row[0]: row for row in snapshot.get("p", [])}
+        for p in self.players:
+            row = by_id.get(p.idx)
+            if not row:
+                continue
+            target = Vector2(row[1], row[2])
+            p.pos = p.pos.lerp(target, 0.35)
+            p.sync_rect()
+            p.hp = row[3]
+            p.aim = row[5]
+            p.kills = row[7]
+            p.deaths = row[8]
+            p.dead = bool(row[9])
+            p.respawn_t = row[10]
+        self.t = snapshot.get("t", self.t)
+
     # ------------------------------------------------------------ fin de partida
     def finish(self, victory, winner=None):
         if self.over:
@@ -347,7 +389,11 @@ class Match:
                 self.sfx("beep", vol=0.7)
             if self.phase_t <= 0:
                 self.sfx("go")
-                self.start_wave(1)
+                if self.mode == MODE_ARENA:
+                    self.phase = "play"
+                    self.banner = ["ARENA ONLINE", "Todos contra todos", 2.4, 2.4]
+                else:
+                    self.start_wave(1)
             self.camera.update(dt_real, [p.center for p in self.players])
             self.fx.update(dt_real)
             return
@@ -450,6 +496,11 @@ class Match:
         e.fx_spawn()
 
     def mode_logic(self, dt):
+        if self.mode == MODE_ARENA:
+            for p in self.players:
+                if p.dead and p.respawn_t <= 0:
+                    p.respawn()
+            return
         self.update_waves(dt)
         if all(p.eliminated and p.dead for p in self.players):
             self.finish(False)
@@ -478,6 +529,12 @@ class Match:
             e.draw(surf, off)
         for p in self.players:
             p.draw(surf, off)
+        if self.mode == MODE_ARENA:
+            for p in self.players:
+                x, y = p.pos.x - off[0], p.pos.y - off[1] - p.cur_h - 18
+                from ui import draw_text, bar
+                draw_text(surf, p.name, 15, (255, 255, 255), (x, y), "center", outline=(20, 20, 20))
+                bar(surf, (int(x - 25), int(y - 10), 50, 5), p.hp / p.max_hp, (46, 204, 113))
         for g in self.grenades:
             g.draw(surf, off)
         for b in self.bullets:

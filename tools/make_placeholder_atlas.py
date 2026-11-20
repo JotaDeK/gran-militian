@@ -16,7 +16,6 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 import pygame  # noqa: E402
-
 from settings import ATLAS_JSON, ATLAS_PNG  # noqa: E402
 
 OUT = (26, 30, 38)
