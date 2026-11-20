@@ -24,7 +24,6 @@ SKIN = (250, 205, 160)
 
 SKINS = {
     "p1": dict(body=(47, 128, 230), helmet=(96, 104, 48), sc=1.0),
-    "p2": dict(body=(232, 76, 60), helmet=(128, 44, 36), sc=1.0),
     "soldier": dict(body=(150, 118, 72), helmet=(92, 84, 58), sc=1.0),
     "sniper": dict(body=(58, 104, 84), helmet=(32, 58, 48), sc=1.0, hood=True),
     "flyer": dict(body=(138, 74, 170), helmet=(70, 42, 92), sc=1.0, pack=(240, 190, 40)),

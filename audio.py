@@ -1,47 +1,26 @@
-"""Música y efectos de sonido.
-
-Todos los sonidos se SINTETIZAN por código (no necesitas archivos). Si quieres usar los
-tuyos, copia a assets/snd/ archivos con el mismo nombre (wav/ogg), por ejemplo:
-    shoot_ak47.wav, explosion.ogg, reload.wav, music_menu.ogg, music_map1.ogg ...
-y reemplazarán al sonido generado.
-"""
+"""Efectos de sonido y reproducción de la música del juego."""
 import array
 import math
 import os
 import random
-import threading
 
 import pygame
 
 from settings import SND_DIR
 
-SCALES = {
-    "minor": [0, 2, 3, 5, 7, 8, 10],
-    "major": [0, 2, 4, 5, 7, 9, 11],
-    "phrygian": [0, 1, 3, 5, 7, 8, 10],
-}
-# nombre: (bpm, nota raíz MIDI, escala, progresión de grados, semilla)
-TRACKS = {
-    "menu": (118, 57, "minor", [0, 5, 3, 4], 1),
-    "map1": (128, 60, "major", [0, 4, 5, 3], 2),
-    "map2": (100, 52, "phrygian", [0, 1, 0, 6], 3),
-    "map3": (132, 55, "minor", [0, 3, 4, 0], 4),
-    "map4": (140, 57, "minor", [0, 5, 6, 4], 5),
-    "map5": (150, 50, "phrygian", [0, 0, 1, 6], 6),
-    "boss": (162, 48, "minor", [0, 1, 0, 4], 7),
-}
-
-
 class Audio:
     def __init__(self, music_vol=0.5, sfx_vol=0.8):
         self.ok = False
         self.sfx = {}
-        self.music_cache = {}
         self.music_vol = music_vol
         self.sfx_vol = sfx_vol
         self._want = None
-        self._playing = None
-        self._gen = set()
+        self._music_index = 0
+        self._music_playing = False
+        self.music_paths = [
+            os.path.join(SND_DIR, "01.mp3"),
+            os.path.join(SND_DIR, "02.mp3"),
+        ]
         self.duck = 1.0
         self.rate, self.chan = 22050, 1
         try:
@@ -148,8 +127,8 @@ class Audio:
         for name, fn in recipes.items():
             self.sfx[name] = self._snd(fn())
         self._jet = self._snd(self.noise(.5, .32, 0.0, .16))
-        # reemplazos por archivos del usuario
-        for name in list(self.sfx) + ["music_menu"]:
+        # Reemplazos opcionales de efectos por archivos del usuario
+        for name in list(self.sfx):
             for ext in (".wav", ".ogg"):
                 p = os.path.join(SND_DIR, name + ext)
                 if os.path.exists(p) and not name.startswith("music_"):
@@ -184,96 +163,42 @@ class Audio:
             self._jet_on = False
 
     # ------------------------------------------------------------ música
-    def _freq(self, midi):
-        return 440.0 * 2 ** ((midi - 69) / 12)
-
-    def _make_music(self, name):
-        bpm, root, scale, prog, seed = TRACKS[name]
-        sc = SCALES[scale]
-        rng = random.Random(seed)
-        R = self.rate
-        step = 60.0 / bpm / 4
-        steps = 64
-        n = int(step * steps * R)
-        buf = [0.0] * n
-        cache = {}
-
-        def note(f, d, kind, vol, decay, duty=0.5):
-            k = (round(f, 1), d, kind, vol, decay, duty)
-            if k not in cache:
-                cache[k] = self.tone(f, d, kind, vol, decay, 0, duty)
-            return cache[k]
-
-        def add(w, t0):
-            for i, v in enumerate(w):
-                j = t0 + i
-                if j >= n:
-                    break
-                buf[j] += v
-
-        def degree(d, octave=0):
-            return root + sc[d % 7] + 12 * (d // 7) + 12 * octave
-
-        kick = self.tone(120, .16, "sine", .7, 6, -90)
-        snare = self._mixdown(self.noise(.12, .35, 8, .6), self.tone(190, .09, "tri", .25, 6))
-        hat = self.noise(.03, .16, 6, .9)
-        style = seed % 3
-        arp_patterns = [[0, 2, 4, 7, 4, 2, 7, 4], [0, 4, 2, 7, 0, 4, 9, 7], [0, 7, 4, 7, 2, 9, 4, 7]]
-        for s in range(steps):
-            t0 = int(s * step * R)
-            ch = prog[(s // 16) % len(prog)]
-            if s % 2 == 0:  # bajo
-                add(note(self._freq(degree(ch, -2)), step * 1.7, "square", .22, 3, .45), t0)
-            if s % 4 == 0:
-                add(kick, t0)
-            if s % 8 == 4:
-                add(snare, t0)
-            if s % 2 == 1:
-                add(hat, t0)
-            pat = arp_patterns[style]
-            d = ch + pat[s % len(pat)]
-            add(note(self._freq(degree(d, 1)), step * 1.4, "square", .13, 4, .25), t0)
-            if s % 16 == 0:  # acorde sostenido suave
-                add(note(self._freq(degree(ch + 2, 0)), step * 12, "tri", .12, 1.2), t0)
-        return buf
-
-    def play_music(self, name):
-        if not self.ok or name == self._want:
+    def play_music(self, name=None):
+        if not self.ok:
             return
-        self._want = name
-        if name in self.music_cache:
-            return
-        if name not in self._gen:
-            self._gen.add(name)
-            threading.Thread(target=self._gen_music, args=(name,), daemon=True).start()
+        self._want = True
+        if not self._music_playing:
+            self._start_current_music()
 
-    def _gen_music(self, name):
-        snd = None
-        for ext in (".ogg", ".wav", ".mp3"):
-            p = os.path.join(SND_DIR, f"music_{name}{ext}")
-            if os.path.exists(p):
-                try:
-                    snd = pygame.mixer.Sound(p)
-                    break
-                except Exception:
-                    pass
-        if snd is None:
-            snd = self._snd(self._make_music(name))
-        self.music_cache[name] = snd
+    def _start_current_music(self):
+        if not self._want or not self.ok:
+            return
+        path = self.music_paths[self._music_index]
+        if not os.path.exists(path):
+            print(f"[audio] música no encontrada: {path}")
+            return
+        try:
+            pygame.mixer.music.load(path)
+            pygame.mixer.music.set_volume(self.music_vol * self.duck)
+            pygame.mixer.music.play()
+            self._music_playing = True
+        except Exception as e:
+            print("[audio] no se pudo reproducir música:", e)
+            self._music_playing = False
 
     def stop_music(self):
         self._want = None
 
     def update(self):
-        """Llamar cada frame: arranca/cambia la pista pedida cuando esté lista."""
         if not self.ok:
             return
-        ch = pygame.mixer.Channel(0)
-        if self._want != self._playing:
-            if self._want is None:
-                ch.fadeout(300)
-                self._playing = None
-            elif self._want in self.music_cache:
-                ch.play(self.music_cache[self._want], loops=-1, fade_ms=400)
-                self._playing = self._want
-        ch.set_volume(self.music_vol * 0.55 * self.duck)
+        pygame.mixer.music.set_volume(self.music_vol * self.duck)
+        if self._want is None:
+            if self._music_playing:
+                pygame.mixer.music.fadeout(300)
+                self._music_playing = False
+            return
+        if not self._music_playing or not pygame.mixer.music.get_busy():
+            if self._music_playing:
+                self._music_index = (self._music_index + 1) % len(self.music_paths)
+            self._start_current_music()

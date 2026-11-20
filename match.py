@@ -6,18 +6,18 @@ import pygame
 from pygame.math import Vector2
 
 from camera import Camera
-from enemy import DM_DIFFS, ENEMY_TYPES, Difficulty, Enemy
+from enemy import ENEMY_TYPES, Difficulty, Enemy
 from items import Barrel, Item
 from level import Level
 from particles import ParticleSystem
 from player import Player
-from settings import (DM_KILLS, DM_TIME, MODE_DM, MODE_PRACTICE, MODE_SURVIVAL, SCREEN_H, SCREEN_W, SURVIVAL_WAVES,
+from settings import (MODE_STORY, SCREEN_H, SCREEN_W, STORY_WAVES,
                       UPGRADES)
 from weapon import WEAPON_ORDER
 
 
 class Match:
-    def __init__(self, game, mode, map_index, pcfgs, diff_idx=1, unlocked=None):
+    def __init__(self, game, mode, map_index, pcfgs, diff_idx=1, unlocked=None, duration_minutes=5):
         self.game = game
         self.atlas, self.audio, self.opts = game.atlas, game.audio, game.opts
         self.mode, self.map_index, self.diff_idx = mode, map_index, diff_idx
@@ -25,12 +25,13 @@ class Match:
         self.camera = Camera(self.level.pixel_w, self.level.pixel_h)
         self.camera.shake_on = bool(self.opts.get("shake", True))
         self.fx = ParticleSystem()
-        self.two_players = len(pcfgs) == 2
-        self.coop = self.two_players and mode != MODE_DM
-        self.infinite_lives = mode != MODE_SURVIVAL
+        self.two_players = False
+        self.coop = False
+        self.infinite_lives = False
         self.unlocked = unlocked or ["pistol", "uzi"]
-        if mode == MODE_PRACTICE:
-            self.unlocked = list(WEAPON_ORDER)
+        self.duration_minutes = duration_minutes
+        self.story_seconds = duration_minutes * 60
+        self.story_round_timer = 0.0
         self.players, self.enemies = [], []
         self.bullets, self.grenades, self.items, self.barrels = [], [], [], []
         self.pending = []
@@ -49,7 +50,6 @@ class Match:
         self.winner = None
         self.wave, self.queue, self.spawn_t = 0, [], 0.0
         self.boss = None
-        self.dm_time = DM_TIME
         self.item_t = 6.0
         self.hurt_flash = 0.0
         self.duration = 0.0
@@ -60,18 +60,8 @@ class Match:
             self.barrels.append(Barrel(self, p))
         for p in random.sample(self.level.item_spawns, min(len(self.level.item_spawns), 4)):
             self.spawn_random_item(p)
-        if mode == MODE_DM and not self.two_players:
-            d = DM_DIFFS[diff_idx]
-            for k in range(3):
-                e = self.spawn_enemy("soldier", d, team=10 + k, weapons=[random.choice(["pistol", "uzi", "ak47", "shotgun"])],
-                                     name=f"BOT {k + 1}")
-                e.protect = 2.0
-        elif mode == MODE_PRACTICE:
-            d = Difficulty(1.0, .35, 9, .9, 2.5, 0, 1400)
-            for k in range(3):
-                self.spawn_enemy("soldier", d, team=10 + k, name="Blanco")
         self.camera.snap([p.center for p in self.players])
-        self.audio.play_music(f"map{map_index + 1}")
+        self.audio.play_music()
 
     # ------------------------------------------------------------ utilidades
     @property
@@ -189,9 +179,6 @@ class Match:
             self.drop_loot(victim)
         if victim.is_player:
             self.announce(f"{victim.name} cayó", (255, 120, 110), 30, 1.4)
-        if self.mode == MODE_DM:
-            self.check_dm()
-
     def can_respawn(self, p):
         return p.lives is None or p.lives > 0
 
@@ -235,7 +222,7 @@ class Match:
                           3 + .3 * w, min(1.0, .1 * w), 2600)
 
     def compose(self, w):
-        if w >= SURVIVAL_WAVES:
+        if w >= STORY_WAVES:
             return ["boss"] + ["soldier"] * 2
         comp = ["soldier"] * (2 + w + self.map_index // 2)
         if w >= 3:
@@ -249,16 +236,14 @@ class Match:
 
     def start_wave(self, w):
         self.wave = w
+        if self.mode == MODE_STORY:
+            self.story_round_timer = 0.0
         self.queue = self.compose(w)
         self.spawn_t = 1.6
         self.phase = "play"
-        boss = w >= SURVIVAL_WAVES
+        boss = w >= STORY_WAVES
         self.banner = ["¡JEFE FINAL!" if boss else f"OLEADA {w}", "Derrota al Comandante" if boss else f"{len(self.queue)} enemigos", 2.4, 2.4]
         self.sfx("wave")
-        if boss:
-            self.audio.play_music("boss")
-        elif w == 1 or self.audio._want == "boss":
-            self.audio.play_music(f"map{self.map_index + 1}")
 
     def update_waves(self, dt):
         alive = [e for e in self.enemies if not e.dead]
@@ -276,7 +261,7 @@ class Match:
     def wave_cleared(self):
         for p in self.players:
             p.score += self.wave * 100
-        if self.wave >= SURVIVAL_WAVES:
+        if self.wave >= STORY_WAVES:
             self.finish(True)
             return
         self.sfx("win", vol=0.6)
@@ -332,35 +317,6 @@ class Match:
                     q.respawn_t = 0
             self.start_wave(self.wave + 1)
 
-    # ------------------------------------------------------------ combate a muerte
-    def check_dm(self):
-        if self.over:
-            return
-        if self.two_players:
-            for p in self.players:
-                if p.kills >= DM_KILLS:
-                    self.finish(None, winner=p)
-                    return
-        else:
-            p = self.players[0]
-            if p.kills >= DM_KILLS:
-                self.finish(True)
-                return
-            for e in self.enemies:
-                if e.kills >= DM_KILLS:
-                    self.finish(False)
-                    return
-
-    def dm_time_up(self):
-        if self.two_players:
-            a, b = self.players
-            w = a if a.kills > b.kills else b if b.kills > a.kills else None
-            self.finish(None, winner=w)
-        else:
-            p = self.players[0]
-            best = max((e.kills for e in self.enemies), default=0)
-            self.finish(p.kills > best)
-
     # ------------------------------------------------------------ fin de partida
     def finish(self, victory, winner=None):
         if self.over:
@@ -369,25 +325,12 @@ class Match:
         self.over_t = 0.0
         self.slow_t = max(self.slow_t, 1.2)
         self.duration = self.t
-        if self.mode == MODE_DM and self.two_players:
-            self.victory = winner is not None
         self.sfx("win" if self.victory else "lose")
         self.audio.stop_music()
         rows = []
         for p in self.players:
-            if self.mode == MODE_SURVIVAL:
-                res = "victoria" if victory else "derrota"
-            elif self.mode == MODE_DM and self.two_players:
-                res = "victoria" if winner is p else "derrota" if winner is not None else "empate"
-            else:
-                res = ("victoria" if victory else "derrota") if self.mode == MODE_DM else "práctica"
-            xp = 20 + p.kills * (10 if self.mode == MODE_SURVIVAL else 8 if self.mode == MODE_DM else 2)
-            if self.mode == MODE_SURVIVAL:
-                xp += self.wave * 12 + (250 if victory else 0)
-            elif self.mode == MODE_DM and res == "victoria":
-                xp += 120
-            if self.mode == MODE_PRACTICE:
-                xp = 10 + p.kills * 2
+            res = "victoria" if victory else "derrota"
+            xp = 20 + p.kills * 10 + self.wave * 12 + (250 if victory else 0)
             acc = (p.hits / p.shots * 100) if p.shots else 0
             rows.append(dict(name=p.name, kills=p.kills, deaths=p.deaths, score=int(p.score + p.kills * 10), shots=p.shots,
                              hits=p.hits, acc=acc, result=res, xp=int(xp), idx=p.idx))
@@ -404,12 +347,7 @@ class Match:
                 self.sfx("beep", vol=0.7)
             if self.phase_t <= 0:
                 self.sfx("go")
-                if self.mode == MODE_SURVIVAL:
-                    self.start_wave(1)
-                else:
-                    self.phase = "play"
-                    self.banner = [("COMBATE A MUERTE" if self.mode == MODE_DM else "PRÁCTICA"),
-                                   ("Primero a 20 bajas" if self.mode == MODE_DM else "Entrena sin presión"), 2.4, 2.4]
+                self.start_wave(1)
             self.camera.update(dt_real, [p.center for p in self.players])
             self.fx.update(dt_real)
             return
@@ -469,15 +407,12 @@ class Match:
                 self.finished = True
 
     def update_extras(self, dt):
-        # bots: limpiar cadáveres (supervivencia) o reaparecer (combate a muerte / práctica)
+        # En Historia los enemigos derrotados desaparecen y no reaparecen.
         for e in self.enemies[:]:
             if not e.dead:
                 continue
-            if self.mode == MODE_SURVIVAL:
-                if e.dead_t > 0.2:
-                    self.enemies.remove(e)
-            elif e.dead_t > 3.0:
-                self.respawn_bot(e)
+            if e.dead_t > 0.2:
+                self.enemies.remove(e)
         # objetos
         self.item_t -= dt
         if self.item_t <= 0 and not self.over:
@@ -515,16 +450,17 @@ class Match:
         e.fx_spawn()
 
     def mode_logic(self, dt):
-        if self.mode == MODE_SURVIVAL:
-            self.update_waves(dt)
-            if all(p.eliminated and p.dead for p in self.players):
-                self.finish(False)
-        elif self.mode == MODE_DM:
-            self.dm_time -= dt
-            if self.dm_time <= 0:
-                self.dm_time = 0
-                self.dm_time_up()
-        # reaparición de bots en modos sin oleadas ya se maneja en update_extras
+        self.update_waves(dt)
+        if all(p.eliminated and p.dead for p in self.players):
+            self.finish(False)
+        if self.phase == "play":
+            segment = self.story_seconds / STORY_WAVES
+            self.story_round_timer += dt
+            if self.story_round_timer >= segment:
+                self.story_round_timer = 0.0
+                self.queue = []
+                self.enemies = []
+                self.wave_cleared()
 
     # ------------------------------------------------------------ dibujo
     def draw(self, screen):

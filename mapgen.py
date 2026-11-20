@@ -152,13 +152,11 @@ def map5():
 
 
 def ensure_maps():
-    if all(os.path.exists(os.path.join(MAP_DIR, f"map{i}.json")) for i in range(1, 6)):
+    if os.path.exists(os.path.join(MAP_DIR, "map1.json")):
         return
-    for f in (map1, map2, map3, map4, map5):
-        f()
+    map1()
 
 
 if __name__ == "__main__":
-    for f in (map1, map2, map3, map4, map5):
-        f()
+    map1()
     print("Mapas generados en", MAP_DIR)

@@ -4,8 +4,8 @@ import math
 import pygame
 from pygame.math import Vector2
 
-from settings import (C_BLUE, C_DARK, C_GREEN, C_ORANGE, C_PANEL, C_RED, C_SLATE, C_WHITE, C_YELLOW, DM_KILLS, MODE_DM,
-                      MODE_PRACTICE, MODE_SURVIVAL, SCREEN_H, SCREEN_W, SURVIVAL_WAVES, UPGRADES)
+from settings import (C_BLUE, C_DARK, C_GREEN, C_ORANGE, C_PANEL, C_RED, C_SLATE, C_WHITE, C_YELLOW,
+                      SCREEN_H, SCREEN_W, STORY_WAVES, UPGRADES)
 
 _fonts, _texts = {}, {}
 
@@ -267,11 +267,11 @@ class MenuBackground:
     def draw(self, surf, dt):
         self.t += dt
         self.bg.draw(surf, (self.t * 40, 0), self.t)
-        for side, skin, x in ((1, "p1", 190), (-1, "p2", SCREEN_W - 190)):
-            y = 540 + math.sin(self.t * 2 + side) * 14
-            ang = (-0.15 if side > 0 else math.pi + 0.15) + math.sin(self.t * 1.3) * 0.1
-            self._soldier(surf, skin, "wpn_ak47", (x, y), side, ang)
-            self.fx.jet((x - side * 24, y - 28), (0, 0), 2.0)
+        side, skin, x = 1, "p1", SCREEN_W // 2
+        y = 540 + math.sin(self.t * 2) * 14
+        ang = -0.15 + math.sin(self.t * 1.3) * 0.1
+        self._soldier(surf, skin, "wpn_ak47", (x, y), side, ang)
+        self.fx.jet((x - 24, y - 28), (0, 0), 2.0)
         self.fx.update(dt)
         self.fx.draw(surf, (0, 0))
 
@@ -337,21 +337,11 @@ def draw_hud(surf, m):
     # panel central
     panel(surf, (SCREEN_W // 2 - 150, 12, 300, 66), C_SLATE, 215, 12, (60, 80, 100))
     cx = SCREEN_W // 2
-    if m.mode == MODE_SURVIVAL:
-        n = len([e for e in m.enemies if not e.dead]) + len(m.queue)
-        draw_text(surf, f"OLEADA {max(1, m.wave)} / {SURVIVAL_WAVES}", 26, C_WHITE, (cx, 32), "center")
-        draw_text(surf, f"Enemigos: {n}     {fmt_time(m.t)}", 17, (200, 215, 230), (cx, 60), "center")
-    elif m.mode == MODE_DM:
-        draw_text(surf, f"PRIMERO A {DM_KILLS}      {fmt_time(m.dm_time)}", 19, C_WHITE, (cx, 30), "center")
-        if m.two_players:
-            a, b = m.players
-            line = f"{a.kills}  -  {b.kills}"
-        else:
-            line = f"TÚ {m.players[0].kills}  -  MEJOR BOT {max((e.kills for e in m.enemies), default=0)}"
-        draw_text(surf, line, 22, C_YELLOW, (cx, 58), "center")
-    else:
-        draw_text(surf, "PRÁCTICA", 26, C_WHITE, (cx, 32), "center")
-        draw_text(surf, f"Bajas {sum(p.kills for p in m.players)}     {fmt_time(m.t)}", 17, (200, 215, 230), (cx, 60), "center")
+    n = len([e for e in m.enemies if not e.dead]) + len(m.queue)
+    draw_text(surf, f"HISTORIA · OLEADA {max(1, m.wave)} / {STORY_WAVES}", 24, C_WHITE, (cx, 32), "center")
+    remaining = max(0, int(m.story_seconds - m.t))
+    draw_text(surf, f"Enemigos: {n}     {fmt_time(m.t)} / {fmt_time(m.story_seconds)}",
+              17, (200, 215, 230), (cx, 60), "center")
     # jefe
     b = m.boss
     if b is not None and not b.dead:
@@ -363,9 +353,7 @@ def draw_hud(surf, m):
     # reaparición
     for p in m.players:
         if p.dead:
-            xx = SCREEN_W // 4 if p.idx == 0 and m.two_players else SCREEN_W // 2
-            if m.two_players and p.idx == 1:
-                xx = SCREEN_W * 3 // 4
+            xx = SCREEN_W // 2
             if p.eliminated:
                 draw_text(surf, "ELIMINADO", 34, C_RED, (xx, SCREEN_H // 2 - 40), "center")
             else:

@@ -37,9 +37,6 @@ RESPAWN_TIME = 3.0
 LIVES = 3
 START_GRENADES = 3
 MAX_GRENADES = 4
-SURVIVAL_WAVES = 10
-DM_KILLS = 20
-DM_TIME = 300
 MELEE_DAMAGE = 28
 
 # ---------------------------------------------------------------- Mando (SDL2 / Xbox)
@@ -61,19 +58,15 @@ C_YELLOW = (241, 196, 15)
 C_BLUE = (52, 152, 219)
 C_DARK = (14, 18, 26)
 
-# ---------------------------------------------------------------- Modos y mapas
-MODE_SURVIVAL, MODE_DM, MODE_PRACTICE = "survival", "deathmatch", "practice"
-MODES = [MODE_SURVIVAL, MODE_DM, MODE_PRACTICE]
-MODE_NAMES = ["Supervivencia", "Combate a muerte", "Práctica"]
+# ---------------------------------------------------------------- Modo y mapa
+MODE_STORY = "story"
+MODES = [MODE_STORY]
+MODE_NAMES = ["Historia"]
+STORY_DURATIONS = [3, 5, 7]
+STORY_WAVES = 10
 DIFFICULTIES = ["Fácil", "Normal", "Difícil"]
 
-MAP_INFO = [
-    ("Puesto Avanzado", "meadow"),
-    ("Cavernas", "cave"),
-    ("Fortaleza", "fortress"),
-    ("Azoteas", "rooftops"),
-    ("Fábrica", "factory"),
-]
+MAP_INFO = [("Puesto Avanzado", "meadow")]
 
 # Mejoras entre oleadas: clave -> (título, descripción)
 UPGRADES = {

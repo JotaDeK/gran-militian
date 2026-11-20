@@ -22,12 +22,6 @@ class Difficulty:
     sight: float = 1800.0
 
 
-DM_DIFFS = [
-    Difficulty(1.0, .7, 7.5, .65, 3.0, 0.0, 1100),
-    Difficulty(1.0, 1.0, 4.5, .4, 4.5, .5, 1300),
-    Difficulty(1.2, 1.25, 2.4, .22, 6.5, 1.0, 1500),
-]
-
 ENEMY_TYPES = {
     "soldier": dict(name="Soldado", skin="soldier", hp=55, speed=185, weapons=["ak47", "uzi", "pistol"],
                     size=(24, 44), score=100, xp=10, pref=380, fuel=70),

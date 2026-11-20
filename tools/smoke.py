@@ -48,19 +48,9 @@ from weapon import WEAPON_ORDER as WEAPONS_ALL
 
 if __name__ == "__main__":
     g = Game()
-    for mode in (MODE_SURVIVAL, MODE_DM, MODE_PRACTICE):
-        for mp in range(5):
-            run(g, mode, mp, 1 + (mp % 2), 12)
-    m = run(g, MODE_SURVIVAL, 4, 2, 60)
-    # forzar jefe
-    m = Match(g, MODE_SURVIVAL, 4, [dict(name="B", device=Bot(), weapon="ak47")], 1, list(WEAPONS_ALL))
-    m.phase = "play"; m.start_wave(10)
-    for f in range(900):
-        m.update(1/60)
-        m.draw(g.screen)
-    print("boss ok", [e.kind for e in m.enemies])
+    m = run(g, MODE_STORY, 0, 1, 12)
     # menus
-    for st in ("menu", "setup", "options", "records"):
+    for st in ("menu", "setup", "options"):
         g.go(st); g.draw(1/60)
     g.results = None
     print("SMOKE PASS")

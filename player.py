@@ -15,8 +15,8 @@ class Player(Character):
     is_player = True
 
     def __init__(self, match, cfg, idx, spawn):
-        skin = "p1" if idx == 0 else "p2"
-        team = 0 if (match.coop or idx == 0) else 1
+        skin = "p1"
+        team = 0
         super().__init__(match, spawn, skin, team, cfg["name"], PLAYER_HP)
         self.idx = idx
         self.device = cfg["device"]
@@ -116,9 +116,6 @@ class Player(Character):
         m.sfx("spawn", self.pos)
 
     def draw_overlay(self, surf, off):
-        if self.match.two_players:
-            draw_text(surf, f"J{self.idx + 1}", 15, (120, 190, 255) if self.idx == 0 else (255, 130, 110),
-                      (self.pos.x - off[0], self.pos.y - off[1] - self.cur_h - 14), "center")
         w = self.weapon
         if w and w.reloading:
             x, y = self.pos.x - off[0] - 18, self.pos.y - off[1] - self.cur_h - 8
