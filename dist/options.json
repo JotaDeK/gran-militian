@@ -4,7 +4,7 @@
  "shake": true,
  "fullscreen": false,
  "name1": "JUGADOR 1",
- "nickname": "Johansito",
+ "nickname": "Jugador",
  "host_port": 5555,
  "last_address": "127.0.0.1:5555"
 }

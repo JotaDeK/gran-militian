@@ -289,7 +289,12 @@ class HostSync:
         m = self.match
         now = time.monotonic()
         clients = [pid for pid in host.remote_ids() if host.players[pid]["addr"] is not None]
-        rate = 30 if len(clients) <= 4 else 22
+        if len(clients) <= 4:
+            rate = 24
+        elif len(clients) <= 7:
+            rate = 18
+        else:
+            rate = 12
         self.collect_events(now)
         if not force and now - self.last_send < 1.0 / rate:
             return
@@ -454,6 +459,7 @@ class ClientSync:
         self.got_state = False
         self.upgrade_seq = 0
         self.upgrade_pick = None
+        self.last_input_send = 0.0
 
     # ---- reloj
     def _clock(self, ht):

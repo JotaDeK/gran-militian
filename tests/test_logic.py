@@ -34,6 +34,45 @@ def test_weapon_arsenal():
     assert set(WEAPONS) == set(__import__("weapon").WEAPON_ORDER)
 
 
+def test_flamethrower_damage_and_range_are_doubled():
+    flame = WEAPONS["flamethrower"]
+    assert flame.damage == 6.4
+    assert flame.range_px == 395.2
+    assert flame.life == 0.76
+
+
+def test_story_enemy_scale_by_player_count(game):
+    m, _ = _match(game)
+    assert m.enemy_player_scale() == 1.0
+
+    for count in (4, 7):
+        pcfgs = [
+            dict(name=f"p{i}", device=m.players[0].device, weapon="ak47", net_id=i, local=i == 0)
+            for i in range(count)
+        ]
+        from match import Match
+        scaled = Match(game, "coop_story", 0, pcfgs, 1, ["ak47"], duration_minutes=3)
+        assert scaled.enemy_player_scale() == 1.8
+        assert len(scaled.compose(1)) >= len(m.compose(1)) * 1.8
+
+    pcfgs = [
+        dict(name=f"p{i}", device=m.players[0].device, weapon="ak47", net_id=i, local=i == 0)
+        for i in range(8)
+    ]
+    from match import Match
+    scaled = Match(game, "coop_story", 0, pcfgs, 1, ["ak47"], duration_minutes=3)
+    assert scaled.enemy_player_scale() == 3.0
+
+
+def test_story_boss_waits_until_selected_duration(game):
+    m, _ = _match(game)
+    m.story_seconds = 180
+    m.t = 180.1
+    m.mode_logic(0.2)
+    assert m.final_boss_spawned
+    assert m.wave == 10
+
+
 def test_random_weapon_arsenal(game):
     m, _ = _match(game)
     assert set(m.arsenal) == set(WEAPONS)

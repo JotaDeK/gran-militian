@@ -51,7 +51,7 @@ WEAPONS = {w.key: w for w in [
               knock=500, shake=.3),
     WeaponDef("bazooka", "Bazuca", 40, .8, 2, 8, 2.0, 700, 1.0, 3.0, recoil=420, kind="rocket", auto=False,
               expl_radius=135, expl_damage=90, shake=.35),
-    WeaponDef("flamethrower", "Lanzallamas", 3.2, 30, 120, 260, 2.2, 520, 9.0, .38, kind="flame", pierce=True,
+    WeaponDef("flamethrower", "Lanzallamas", 6.4, 30, 120, 260, 2.2, 520, 9.0, .76, kind="flame", pierce=True,
               knock=20, shake=.03, color=(255, 160, 40)),
     WeaponDef("minigun", "Minigun", 9, 18, 100, 300, 2.5, 1150, 4.5, .7, recoil=55, spinup=.55, shake=.12),
 ]}

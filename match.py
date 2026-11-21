@@ -49,6 +49,7 @@ class Match:
         self.duration_minutes = duration_minutes
         self.story_seconds = duration_minutes * 60
         self.story_round_timer = 0.0
+        self.final_boss_spawned = False
         self.online_client = self.net_role == "client"
         self.remote_devices = {}
         self.modifiers = modifiers or {}
@@ -362,19 +363,42 @@ class Match:
                           .7 + .04 * w + .08 * mi, max(1.5, 7 - .4 * (w - 1) - .7 * mi), max(.18, .7 - .05 * w),
                           3 + .3 * w, min(1.0, .1 * w), 2600)
 
+    def enemy_player_scale(self):
+        """Multiplicador de población según jugadores; no modifica el modo PVP."""
+        count = len(self.players)
+        if count <= 3:
+            return 1.0
+        if count <= 7:
+            return 1.8
+        return 3.0
+
+    @staticmethod
+    def _scaled_count(count, scale):
+        return max(0, int(math.ceil(count * scale)))
+
     def compose(self, w):
+        scale = self.enemy_player_scale()
         if w >= STORY_WAVES:
-            return ["boss"] + ["soldier"] * 2
-        coop_bonus = (len(self.players) - 1) if self.coop else 0
-        comp = ["soldier"] * (2 + w + self.map_index // 2 + coop_bonus)
+            return ["boss"] + ["soldier"] * self._scaled_count(2, scale)
+        comp = ["soldier"] * self._scaled_count(2 + w + self.map_index // 2, scale)
         if w >= 3:
-            comp += ["sniper"] * (1 + (w - 3) // 3)
+            comp += ["sniper"] * self._scaled_count(1 + (w - 3) // 3, scale)
         if w >= 4:
-            comp += ["flyer"] * (1 + (w - 4) // 2)
+            comp += ["flyer"] * self._scaled_count(1 + (w - 4) // 2, scale)
         if w >= 6:
-            comp += ["heavy"] * (1 + (w - 6) // 2)
+            comp += ["heavy"] * self._scaled_count(1 + (w - 6) // 2, scale)
         random.shuffle(comp)
         return comp
+
+    def spawn_final_boss(self):
+        if self.final_boss_spawned or self.over:
+            return
+        self.final_boss_spawned = True
+        self.queue = []
+        self.enemies = []
+        self.upgrade_pending = {}
+        self.phase = "play"
+        self.start_wave(STORY_WAVES)
 
     def start_wave(self, w):
         self.wave = w
@@ -390,7 +414,8 @@ class Match:
 
     def update_waves(self, dt):
         alive = [e for e in self.enemies if not e.dead]
-        cap = min(10, 5 + self.wave // 2 + self.map_index // 2 + (2 if self.coop else 0))
+        base_cap = 5 + self.wave // 2 + self.map_index // 2 + (2 if self.coop else 0)
+        cap = int(math.ceil(base_cap * self.enemy_player_scale()))
         self.spawn_t -= dt
         if self.queue and len(alive) < cap and self.spawn_t <= 0:
             kind = self.queue.pop(0)
@@ -507,7 +532,11 @@ class Match:
             q.protect = 2.0
             if q.dead and not q.eliminated:
                 q.respawn_t = 0
-        self.start_wave(self.wave + 1)
+        next_wave = self.wave + 1
+        if self.mode in (MODE_STORY, MODE_COOP_STORY) and next_wave >= STORY_WAVES \
+                and self.t < self.story_seconds:
+            next_wave = STORY_WAVES - 1
+        self.start_wave(next_wave)
 
     # ------------------------------------------------------------ fin de partida
     def finish(self, victory, winner=None):
@@ -756,17 +785,11 @@ class Match:
                         winner = None          # empate
                     self.finish(winner is not None, winner)
             return
+        if self.mode in (MODE_STORY, MODE_COOP_STORY) and self.t >= self.story_seconds:
+            self.spawn_final_boss()
         self.update_waves(dt)
         if all(p.eliminated and p.dead for p in self.players):
             self.finish(False)
-        if self.phase == "play":
-            segment = self.story_seconds / STORY_WAVES
-            self.story_round_timer += dt
-            if self.story_round_timer >= segment:
-                self.story_round_timer = 0.0
-                self.queue = []
-                self.enemies = []
-                self.wave_cleared()
 
     # ------------------------------------------------------------ dibujo
     def draw(self, screen):

@@ -4,6 +4,8 @@
  "shake": true,
  "fullscreen": true,
  "name1": "JUGADOR 1",
- "nickname": "Johansexo",
+ "nickname": "JUGADOR",
+ "host_port": 5555,
+ "last_address": "147.185.221.218:55179",
  "name2": "JUGADOR 2"
 }

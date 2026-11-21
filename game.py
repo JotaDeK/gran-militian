@@ -8,6 +8,7 @@ import math
 import os
 import socket
 import sys
+import time
 
 import pygame
 
@@ -117,6 +118,7 @@ class Game:
         self.online_selected_map = 0
         self.online_mode = MODE_ARENA
         self.online_pvp_minutes = 5
+        self.online_story_minutes = 5
         self.online_modifiers = {
             "infinite_grenades": False,
             "infinite_fuel": False,
@@ -140,6 +142,7 @@ class Game:
 
     def lobby_settings(self):
         return {"mode": self.online_mode, "pvp_minutes": self.online_pvp_minutes,
+                "story_minutes": self.online_story_minutes,
                 "modifiers": dict(self.online_modifiers)}
 
     def push_lobby_settings(self):
@@ -162,6 +165,10 @@ class Game:
         self.online_pvp_minutes = [3, 5, 10, 15][i]
         self.push_lobby_settings()
 
+    def _set_story_minutes(self, i):
+        self.online_story_minutes = [3, 5, 7][i]
+        self.push_lobby_settings()
+
     def build_online_lobby(self):
         self.state = "online_lobby"
         self.online_results = False
@@ -175,6 +182,9 @@ class Game:
             items.append(MItem("Tiempo PVP", "select", options=["3 min", "5 min", "10 min", "15 min"],
                                index=[3, 5, 10, 15].index(self.online_pvp_minutes),
                                on_change=self._set_pvp_minutes))
+            items.append(MItem("Tiempo Historia", "select", options=["3 min", "5 min", "7 min"],
+                               index=[3, 5, 7].index(self.online_story_minutes),
+                               on_change=self._set_story_minutes))
             for key, label in MODIFIER_LABELS:
                 items.append(MItem(label, "toggle", options=["No", "Sí"],
                                    index=int(bool(self.online_modifiers[key])),
@@ -217,15 +227,17 @@ class Game:
                 pcfgs.append(dict(name=player["nickname"], device=device, weapon="ak47",
                                   net_id=pid, local=False))
         self.match = Match(self, self.online_mode, self.online_selected_map, pcfgs, 1, list(WEAPON_ORDER),
-                           duration_minutes=5, modifiers=dict(self.online_modifiers),
+                           duration_minutes=self.online_story_minutes, modifiers=dict(self.online_modifiers),
                            pvp_duration=self.online_pvp_minutes * 60, net_role="host", local_net_id=0)
         self.match.remote_devices = remote_devices
         self.match.net_sync = HostSync(self.match)
         self.state = "match"
         self.paused = False
         self.up_sel = 0
+        match_duration = self.online_story_minutes * 60 if self.online_mode == MODE_COOP_STORY \
+            else self.online_pvp_minutes * 60
         self.online_host.start_match(self.online_selected_map, self.online_mode,
-                                     self.online_pvp_minutes * 60, self.online_modifiers)
+                                     match_duration, self.online_modifiers)
 
     def start_online_client_match(self):
         client = self.online_client
@@ -242,7 +254,8 @@ class Game:
             device = self.inputs.make("kbm") if local else NetRemoteDevice()
             pcfgs.append(dict(name=player["nickname"], device=device, weapon="ak47", net_id=pid, local=local))
         self.match = Match(self, client.mode, client.map_id, pcfgs, 1, list(WEAPON_ORDER),
-                           duration_minutes=5, modifiers=dict(client.modifiers),
+                           duration_minutes=(client.duration // 60 if client.mode == MODE_COOP_STORY else 5),
+                           modifiers=dict(client.modifiers),
                            pvp_duration=client.duration, net_role="client", local_net_id=local_id)
         self.match.net_sync = ClientSync(self.match, client)
         self.client_match_id = client.match_id
@@ -654,7 +667,12 @@ class Game:
             if m.net_role == "host" and self.online_host:
                 m.net_sync.tick(self.online_host)
             elif m.net_role == "client" and self.online_client and m.local_player is not None:
-                self.online_client.send_input(m.net_sync.build_input(m.local_player))
+                now = time.monotonic()
+                connected_count = len(self.online_client.lobby)
+                input_hz = 20 if connected_count > 7 else (24 if connected_count > 4 else 30)
+                if now - getattr(m.net_sync, "last_input_send", 0.0) >= 1.0 / input_hz:
+                    m.net_sync.last_input_send = now
+                    self.online_client.send_input(m.net_sync.build_input(m.local_player))
             if m.finished:
                 self.finish_match()
 

@@ -16,6 +16,19 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\python.exe main.py
 ```
 
+## Ejecutable portable para Windows
+
+Ejecuta `build_exe.bat` desde Windows con Python 3.11, 3.12 o 3.13 disponible. El script crea
+el entorno `.venv`, instala Pygame, PyInstaller y las dependencias, y genera:
+
+```text
+dist\Grand-Militia.exe
+```
+
+Este ejecutable es autónomo: incluye el intérprete de Python, Pygame y los recursos gráficos y de
+audio. Puede copiarse y compartirse directamente; el destinatario no necesita tener Python ni
+Pygame instalados. El primer inicio puede tardar unos segundos mientras se extraen los recursos.
+
 ## Modos y progresión
 
 - **Historia**: supera diez oleadas hasta el jefe dentro del tiempo elegido.
@@ -70,6 +83,11 @@ El panel del host se desplaza con la rueda del mouse, con el deslizador lateral 
 - Arena/PVP reaparecen jugadores en 2.5 segundos.
 - La tabla K/D se mantiene visible mientras se pulsa `Tab` (tu fila sale en amarillo).
 - Historia cooperativa adapta oleadas, enemigos y dificultad al número de participantes.
+- En Historia, el jefe final aparece exactamente al alcanzar la duración elegida (3, 5 o 7 minutos).
+  La partida no puede terminar por el reloj: el jefe debe ser eliminado para conseguir la victoria.
+- La cantidad de enemigos se mantiene como base con 1-3 jugadores, se multiplica por 1.8 con 4-7
+  jugadores y se multiplica por 3 con 8-10 jugadores.
+- El Lanzallamas tiene el doble de daño y el doble de alcance.
 - En cooperativo online **cada jugador elige su propia mejora** en su pantalla entre oleadas. Si alguien no elige en 20 s se le asigna una al azar, para que nadie bloquee a los demás.
 
 ### Modificadores del host
