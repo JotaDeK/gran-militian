@@ -41,14 +41,6 @@ START_GRENADES = 3
 MAX_GRENADES = 4
 MELEE_DAMAGE = 28
 
-# ---------------------------------------------------------------- Mando (SDL2 / Xbox)
-PAD_AXIS_LX, PAD_AXIS_LY = 0, 1
-PAD_AXIS_RX, PAD_AXIS_RY = 2, 3
-PAD_AXIS_RT = 5
-PAD_BTN_A, PAD_BTN_B, PAD_BTN_X, PAD_BTN_Y = 0, 1, 2, 3
-PAD_BTN_LB, PAD_BTN_RB = 4, 5
-PAD_BTN_START = 7
-
 # ---------------------------------------------------------------- Colores
 C_ORANGE = (245, 155, 20)
 C_PANEL = (20, 30, 40)

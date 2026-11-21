@@ -134,14 +134,14 @@ class Weapon:
             vel = Vector2(math.cos(ang), math.sin(ang)) * d.speed * random.uniform(0.95, 1.05 if d.pellets > 1 else 1.0)
             m.bullets.append(Bullet(m, origin, vel, o, d, dmg))
         dirv = Vector2(math.cos(base), math.sin(base))
-        o.vel -= Vector2(dirv.x, dirv.y * 0.5) * d.recoil
+        o.add_velocity(-Vector2(dirv.x, dirv.y * 0.5) * d.recoil)
         o.shots += 1
         if d.kind != "flame":
             m.fx.muzzle(origin, base, d.color)
             if d.kind in ("bullet", "pellet") and random.random() < 0.7:
                 m.fx.casing(o.shoulder(), base)
         m.sfx("shoot_" + d.key, o.pos, 0.55 if d.kind == "flame" else 1.0)
-        if o.is_player:
+        if o.is_player and o.local:
             m.camera.add_trauma(d.shake)
             m.camera.add_kick(-dirv * d.recoil * 0.012)
         if self.ammo <= 0:

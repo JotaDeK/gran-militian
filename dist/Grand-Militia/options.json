@@ -1,7 +1,10 @@
 {
- "music": 0.7999999999999999,
+ "music": 0.5,
  "sfx": 0.8,
  "shake": true,
- "fullscreen": true,
- "name1": "JUGADOR 1"
+ "fullscreen": false,
+ "name1": "JUGADOR 1",
+ "nickname": "Johansito",
+ "host_port": 5555,
+ "last_address": "127.0.0.1:5555"
 }

@@ -162,7 +162,8 @@ class Level:
         self.index = index
         self.name = data["name"]
         self.theme = data["theme"]
-        self.tiles = data["tiles"]
+        # convertir cada fila a una lista mutable permite destruir bloques dinámicamente.
+        self.tiles = [list(row) for row in data["tiles"]]
         self.h = len(self.tiles)
         self.w = len(self.tiles[0])
         self.open_bottom = data.get("open_bottom", False)
@@ -242,6 +243,33 @@ class Level:
             x, y = tx * TILE - ox, ty * TILE - oy
             if -TILE < x < vw and -TILE < y < vh:
                 surf.blit(self.atlas.tile(f"tile_conv_{'r' if d > 0 else 'l'}_{fr}"), (x, y))
+
+    def spawn_points(self, n):
+        """Puntos de aparición repartidos por el mapa (hasta ``n``) para partidas de muchos jugadores.
+
+        Empieza por los spawns del mapa y añade suelos libres lejanos entre sí, de modo que
+        10 jugadores no aparezcan unos encima de otros.
+        """
+        chosen = [Vector2(p) for p in self.player_spawns]
+        if len(chosen) >= n:
+            return chosen[:n]
+        candidates = []
+        for ty in range(3, self.h):
+            for tx in range(2, self.w - 2):
+                if self.tiles[ty][tx] != "#":
+                    continue
+                if any(self.solid_tile(x, y) for x in (tx - 1, tx, tx + 1) for y in (ty - 1, ty - 2)):
+                    continue
+                candidates.append(Vector2(tx * TILE + TILE // 2, ty * TILE))
+        for p in self.enemy_spawns:
+            candidates.append(Vector2(p))
+        while len(chosen) < n and candidates:
+            best = max(candidates, key=lambda c: min((c.distance_to(q) for q in chosen), default=1e9))
+            chosen.append(best)
+            candidates.remove(best)
+        while len(chosen) < n:
+            chosen.append(Vector2(self.player_spawns[len(chosen) % len(self.player_spawns)]))
+        return chosen
 
     def remove_tile(self, tx, ty):
         if 0 <= tx < self.w and 0 <= ty < self.h:

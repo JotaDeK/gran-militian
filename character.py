@@ -33,6 +33,8 @@ def angle_diff(a, b):
 class Character:
     is_player = False
     is_barrel = False
+    local = True          # controlado en esta máquina (cámara, sacudidas, mira)
+    net_mode = None       # None | "remote" (host: movido por la red) | "predict" (cliente: su soldado) | "puppet"
 
     def __init__(self, match, pos, skin, team, name="", hp=PLAYER_HP, w=24, h=44):
         self.match = match
@@ -78,6 +80,7 @@ class Character:
         self.damage_dealt = 0.0
         self.streak = 0
         self.streak_t = 0.0
+        self.net_knock = Vector2()
         a = match.atlas
         off = a.offset(f"{skin}_idle", "shoulder")
         self.shoulder_off = off if off is not None else Vector2(0, -24 * self.sc)
@@ -115,6 +118,14 @@ class Character:
         self.weapons[slot] = Weapon(key, self)
         return self.weapons[slot]
 
+    def add_velocity(self, v):
+        """Impulso (explosión, retroceso, golpe). En el host, los jugadores remotos lo
+        acumulan para que su cliente (que simula su propio movimiento) lo aplique."""
+        if self.net_mode == "remote":
+            self.net_knock += Vector2(v)
+        else:
+            self.vel += Vector2(v)
+
     def heal(self, amount):
         self.hp = min(self.max_hp, self.hp + amount)
 
@@ -141,22 +152,69 @@ class Character:
             self.dead_t += dt
             self.respawn_t -= dt
             return
-        for name in ("shield_t", "nitro_t", "invis_t"):
-            v = getattr(self, name)
-            if v > 0:
-                setattr(self, name, max(0.0, v - dt))
-        if self.shield_t <= 0:
-            self.shield = 0
-        if self.since_hit > REGEN_DELAY and self.hp < self.max_hp:
-            self.hp = min(self.max_hp, self.hp + REGEN_RATE * dt)
+        predict = self.net_mode == "predict"
+        if not predict:
+            for name in ("shield_t", "nitro_t", "invis_t"):
+                v = getattr(self, name)
+                if v > 0:
+                    setattr(self, name, max(0.0, v - dt))
+            if self.shield_t <= 0:
+                self.shield = 0
+            if self.since_hit > REGEN_DELAY and self.hp < self.max_hp:
+                self.hp = min(self.max_hp, self.hp + REGEN_RATE * dt)
         if inp.aim_angle is not None:
             self.aim = inp.aim_angle
         self.face = 1 if math.cos(self.aim) >= 0 else -1
-        self.control(dt, inp)
-        self.physics(dt)
+        if self.net_mode == "remote":
+            self.apply_net_motion(dt, inp)
+        else:
+            self.control(dt, inp)
+            self.physics(dt)
+        if predict:
+            # el cliente sólo predice el movimiento; disparos y daño los resuelve el host
+            for w in self.weapons:
+                if w:
+                    w.kick = max(0.0, w.kick - dt * 8)
+            return
         self.combat(dt, inp)
         if self.pos.y > self.match.level.pixel_h + 160:
             self.take_damage(9999, None, source="void")
+
+    # ------------------------------------------------------------ red
+    def apply_net_motion(self, dt, inp):
+        """Host: coloca a un jugador remoto donde su cliente dice que está."""
+        motion = getattr(inp, "motion", None)
+        if not motion:
+            self.vel.update(0, 0)
+            return
+        x, y, vx, vy, flags, age, ss = motion
+        if ss != getattr(self, "spawn_seq", ss):
+            return                      # paquete anterior a la última reaparición
+        lvl = self.match.level
+        x = max(0.0, min(float(lvl.pixel_w), x))
+        y = min(float(lvl.pixel_h + 400), y)
+        ahead = min(0.1, max(0.0, age))
+        target = Vector2(x + vx * ahead, y + vy * ahead)
+        if target.distance_to(self.pos) > 160:
+            self.pos = target
+        else:
+            self.pos += (target - self.pos) * min(1.0, dt * 22)
+        self.vel.update(vx, vy)
+        self.grounded = bool(flags & 2)
+        want = bool(flags & 4)
+        if want != self.crouch:
+            self.crouch = want
+            self.cur_h = int(self.h * 0.7) if want else self.h
+        self.jetting = bool(flags & 8)
+        if self.grounded and abs(vx) > 20:
+            self.run_phase += dt * abs(vx) / RUN_SPEED
+        if self.jetting:
+            self.jet_fx_t -= dt
+            if self.jet_fx_t <= 0:
+                self.jet_fx_t = 0.03
+                back = Vector2(-self.face * 12 * self.sc, -14 * self.sc)
+                self.match.fx.jet(self.pos + back, self.vel)
+        self.sync_rect()
 
     # ------------------------------------------------------------ control
     def control(self, dt, inp):
@@ -244,7 +302,7 @@ class Character:
             if landed and not was_grounded and was_vy > 420:
                 self.match.fx.dust(self.pos, 8, 90)
                 self.match.sfx("land", self.pos, 0.5)
-                if self.is_player:
+                if self.is_player and self.local:
                     self.match.camera.add_trauma(min(0.3, was_vy / 3500))
         else:
             self.coyote = max(0.0, self.coyote - dt)
@@ -309,7 +367,7 @@ class Character:
                 continue
             if box.colliderect(t.rect):
                 t.take_damage(MELEE_DAMAGE * self.dmg_mul, self, knock=d * 520 + Vector2(0, -160), hitpos=Vector2(t.rect.center))
-        self.vel += d * 140
+        self.add_velocity(d * 140)
 
     def take_damage(self, amount, owner=None, knock=None, hitpos=None, head=False, source="bullet"):
         if self.dead or (self.protect > 0 and source != "void"):
@@ -322,7 +380,7 @@ class Character:
             m.fx.spark(self.center, None, 4, (120, 190, 255))
             m.sfx("shield", self.pos, 0.5)
         if knock is not None:
-            self.vel += Vector2(knock) * self.knock_resist
+            self.add_velocity(Vector2(knock) * self.knock_resist)
             if self.grounded and knock[1] < -100:
                 self.grounded = False
         if amount <= 0:
@@ -349,7 +407,10 @@ class Character:
         m = self.match
         m.sfx("death", self.pos)
         img = m.atlas.get(f"{self.skin}_idle", flip_x=self.face < 0)
-        m.fx.corpse(img, self.center, (random.uniform(-160, 160), -random.uniform(250, 480)))
+        cvel = (random.uniform(-160, 160), -random.uniform(250, 480))
+        m.fx.corpse(img, self.center, cvel)
+        m.net_event("co", [self.skin, self.face < 0, round(self.center.x, 1), round(self.center.y, 1),
+                           round(cvel[0]), round(cvel[1])])
         m.fx.blood(self.center, Vector2(0, -1), 18)
         m.fx.emit(self.center.x, self.center.y, 0, 0, 0.25, 22, (255, 255, 255), (255, 120, 60), add=True)
         m.on_kill(self, killer)
@@ -377,7 +438,7 @@ class Character:
             piv = Vector2(piv.x, piv.y * 0.72)
         alpha = 255
         if self.invis_t > 0:
-            alpha = 55 if self.is_player else 22
+            alpha = 55 if (self.is_player and self.local) else 22
         if self.protect > 0 and int(self.protect * 14) % 2 == 0:
             alpha = min(alpha, 90)
         if self.flash > 0 or alpha < 255:

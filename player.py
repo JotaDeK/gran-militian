@@ -5,6 +5,7 @@ import pygame
 from pygame.math import Vector2
 
 from character import Character
+from input_handler import InputState
 from items import Item
 from settings import LIVES, MODE_ARENA, MODE_COOP_STORY, MODE_PVP, PLAYER_HP, RESPAWN_TIME
 from ui import draw_text
@@ -33,17 +34,28 @@ class Player(Character):
         self.hitmarker_kill = False
         self.near_crate = None
         self.upgrades = []
+        self.net_id = idx
+        self.spawn_seq = 0 if match.net_role == "client" else 1
+        self.net_counts = [0, 0, 0, 0, 0, 0]
+        self.last_input = None
+        self.hurt_t = 0.0
         self.give_loadout()
         self.protect = 2.0
 
     def give_loadout(self):
         self.weapons = [None, None]
-        self.give_weapon("pistol", 0)
-        if self.loadout != "pistol":
-            self.give_weapon(self.loadout, 1)
-            self.cur = 1
-        else:
+        if self.match.modifiers.get("bazookas", False):
+            # modificador "Todos con bazuca": arma principal + bazuca secundaria (también tras reaparecer)
+            self.give_weapon(self.loadout if self.loadout != "bazooka" else "ak47", 0)
+            self.give_weapon("bazooka", 1)
             self.cur = 0
+        else:
+            self.give_weapon("pistol", 0)
+            if self.loadout != "pistol":
+                self.give_weapon(self.loadout, 1)
+                self.cur = 1
+            else:
+                self.cur = 0
         self.grenades = min(self.max_grenades, 3)
 
     def take_weapon(self, key):
@@ -58,15 +70,58 @@ class Player(Character):
             self.match.items.append(Item(self.match, "crate", self.pos + Vector2(self.face * 30, -10), weapon=old.d.key, ttl=20))
         self.give_weapon(key, self.cur)
 
+    def read_input(self, dt):
+        inp = self.device.poll(dt)
+        if self.local and getattr(self.match.game, "input_blocked", False):
+            # menú de pausa online: la partida sigue, pero no movemos al soldado
+            blank = InputState()
+            blank.aim_angle = self.aim
+            return blank
+        return inp
+
+    def update_predicted(self, dt):
+        """Cliente online: mueve a su soldado al instante; el host resuelve el combate."""
+        m = self.match
+        self.hitmarker = max(0.0, self.hitmarker - dt)
+        if self.dead:
+            super().update(dt, _NULL)
+            self.last_input = None
+            return
+        inp = self.read_input(dt)
+        sh = self.shoulder()
+        if inp.aim_screen is not None:
+            self.cross = m.camera.to_world(*inp.aim_screen)
+            v = self.cross - sh
+            if v.length() > 4:
+                inp.aim_angle = math.atan2(v.y, v.x)
+        else:
+            a = inp.aim_angle if inp.aim_angle is not None else self.aim
+            self.cross = sh + Vector2(math.cos(a), math.sin(a)) * 170
+        self.near_crate = None
+        for it in m.items:
+            if it.kind == "crate" and self.rect.inflate(18, 14).colliderect(it.rect):
+                self.near_crate = it
+                break
+        for i, key in enumerate(("fire_pressed", "grenade", "reload", "swap", "pickup", "melee")):
+            if getattr(inp, key, False):
+                self.net_counts[i] += 1
+        self.last_input = inp
+        super().update(dt, inp)
+
     def update(self, dt, inp=None):
         m = self.match
+        if self.net_mode == "predict":
+            self.update_predicted(dt)
+            return
+        if self.net_mode == "puppet":
+            return
         self.hitmarker = max(0.0, self.hitmarker - dt)
         if self.dead:
             super().update(dt, _NULL)
             if self.respawn_t <= 0 and not self.eliminated and m.can_respawn(self):
                 self.respawn()
             return
-        inp = self.device.poll(dt)
+        inp = self.read_input(dt)
         sh = self.shoulder()
         if inp.aim_screen is not None:
             self.cross = m.camera.to_world(*inp.aim_screen)
@@ -103,7 +158,8 @@ class Player(Character):
             self.lives -= 1
             if self.lives <= 0:
                 self.eliminated = True
-        self.match.camera.add_trauma(0.5)
+        if self.local:
+            self.match.camera.add_trauma(0.5)
 
     def respawn(self):
         m = self.match
@@ -115,6 +171,8 @@ class Player(Character):
         self.shield = self.shield_t = self.nitro_t = self.invis_t = 0.0
         self.protect = 2.5
         self.since_hit = 99
+        self.spawn_seq += 1
+        self.net_knock = Vector2()
         self.give_loadout()
         self.sync_rect()
         m.fx.ring(self.pos - Vector2(0, 20), (120, 220, 255), 18, 260)
@@ -126,7 +184,7 @@ class Player(Character):
             x, y = self.pos.x - off[0] - 18, self.pos.y - off[1] - self.cur_h - 8
             pygame.draw.rect(surf, (20, 24, 32), (x, y, 36, 5))
             pygame.draw.rect(surf, (250, 200, 60), (x, y, 36 * w.reload_progress, 5))
-        if self.near_crate:
+        if self.near_crate and self.local:
             draw_text(surf, "E / Y", 16, (255, 220, 120), (self.near_crate.rect.centerx - off[0], self.near_crate.rect.top - off[1] - 44), "center")
 
 

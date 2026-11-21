@@ -215,27 +215,6 @@ class Menu:
                 self.activate()
             elif e.key == pygame.K_ESCAPE and self.on_back:
                 self.on_back()
-        elif e.type == pygame.JOYHATMOTION:
-            x, y = e.value
-            if y == 1:
-                self.move(-1)
-            elif y == -1:
-                self.move(1)
-            elif x:
-                self.change(x)
-        elif e.type == pygame.JOYBUTTONDOWN:
-            if e.button == 0:
-                self.activate()
-            elif e.button == 1 and self.on_back:
-                self.on_back()
-        elif e.type == pygame.JOYAXISMOTION and e.axis in (0, 1):
-            on = abs(e.value) > 0.6
-            if on and not self._latch.get(e.axis):
-                if e.axis == 1:
-                    self.move(1 if e.value > 0 else -1)
-                else:
-                    self.change(1 if e.value > 0 else -1)
-            self._latch[e.axis] = on
 
     def draw(self, surf, dt=0.0):
         self.t += dt
@@ -349,9 +328,10 @@ def vignette(color, strength):
 def _panel_player(surf, p, x, y, match):
     W, H = 340, 92
     panel(surf, (x, y, W, H), C_PANEL, 190, 12, (60, 80, 100))
-    col = (110, 190, 255) if p.idx == 0 else (255, 130, 110)
-    draw_text(surf, f"P{p.idx + 1}  {p.name.upper()}", 20, col, (x + 12, y + 6))
-    frac = p.hp / p.max_hp
+    col = (110, 190, 255) if p.idx == 0 or match.online else (255, 130, 110)
+    label = p.name.upper() if match.online else f"P{p.idx + 1}  {p.name.upper()}"
+    draw_text(surf, label, 20, col, (x + 12, y + 6))
+    frac = p.hp / max(1, p.max_hp)
     hcol = C_GREEN if frac > 0.5 else C_YELLOW if frac > 0.25 else C_RED
     bar(surf, (x + 12, y + 34, 200, 12), frac, hcol)
     draw_text(surf, f"HP {int(math.ceil(p.hp))}", 15, hcol, (x + 220, y + 40), "midleft")
@@ -374,8 +354,11 @@ def _panel_player(surf, p, x, y, match):
 
 
 def draw_hud(surf, m):
-    for p in m.players:
-        x = 14 if p.idx == 0 else SCREEN_W - 14 - 340
+    local = m.local_player
+    # online: sólo el panel propio (con 10 jugadores los paneles se superponían)
+    hud_players = [local] if (m.online and local is not None) else ([] if m.online else m.players)
+    for p in hud_players:
+        x = 14 if (p.idx == 0 or m.online) else SCREEN_W - 14 - 340
         _panel_player(surf, p, x, 12, m)
     # panel central
     panel(surf, (SCREEN_W // 2 - 150, 12, 300, 66), C_SLATE, 215, 12, (60, 80, 100))
@@ -403,7 +386,7 @@ def draw_hud(surf, m):
         draw_text(surf, "COMANDANTE", 15, (255, 190, 80), (cx, 96), "midtop")
         bar(surf, (x, 112, w, 10), b.hp / b.max_hp, C_RED)
     # reaparición
-    for p in m.players:
+    for p in hud_players:
         if p.dead:
             xx = SCREEN_W // 2
             if p.eliminated:
@@ -430,8 +413,8 @@ def draw_hud(surf, m):
         if m.phase_t > 0.05:
             draw_text(surf, str(n) if n <= 3 else "¡PREPÁRATE!", int(150 * (0.7 + 0.5 * frac)), C_YELLOW, (cx, SCREEN_H // 2 - 60), "center")
     # viñeta de daño / vida baja
-    hurt = max((getattr(p, "hurt_t", 0) for p in m.players), default=0)
-    low = min((p.hp / p.max_hp for p in m.players if not p.dead), default=1)
+    hurt = max((getattr(p, "hurt_t", 0) for p in hud_players), default=0)
+    low = min((p.hp / max(1, p.max_hp) for p in hud_players if not p.dead), default=1)
     if hurt > 0:
         surf.blit(vignette((220, 20, 20), min(1.0, hurt * 2.2)), (0, 0))
     elif low < 0.3:
@@ -457,12 +440,22 @@ def draw_upgrade(surf, m, sel, t):
     panel(surf, (0, 0, SCREEN_W, SCREEN_H), (6, 10, 18), 150, 0)
     cur = m.upgrade_current()
     if not cur:
+        if m.online:
+            draw_text(surf, f"¡OLEADA {m.wave} SUPERADA!", 56, C_ORANGE, (SCREEN_W // 2, 110), "center", outline=(40, 20, 4))
+            secs = max(0, int(math.ceil(getattr(m, "upgrade_deadline", 0))))
+            draw_text(surf, "Esperando a que los demás elijan su mejora…", 28, C_WHITE, (SCREEN_W // 2, 300), "center")
+            if secs:
+                draw_text(surf, f"La siguiente oleada empieza como máximo en {secs} s", 20, (190, 205, 220),
+                          (SCREEN_W // 2, 346), "center")
         return
     p, choices = cur
     draw_text(surf, f"¡OLEADA {m.wave} SUPERADA!", 56, C_ORANGE, (SCREEN_W // 2, 110), "center", outline=(40, 20, 4))
     col = (110, 190, 255) if p.idx == 0 else (255, 130, 110)
     draw_text(surf, f"{p.name}: elige una mejora", 30, col, (SCREEN_W // 2, 170), "center")
-    draw_text(surf, "Clic / ← → + Enter / 1-2-3", 17, (190, 205, 220), (SCREEN_W // 2, 205), "center")
+    hint = "Clic / ← → + Enter / 1-2-3"
+    if m.online and getattr(m, "upgrade_deadline", 0) > 0:
+        hint += f"   ·   {int(math.ceil(m.upgrade_deadline))} s"
+    draw_text(surf, hint, 17, (190, 205, 220), (SCREEN_W // 2, 205), "center")
     for i, (r, key) in enumerate(zip(upgrade_rects(len(choices)), choices)):
         title, desc = UPGRADES[key]
         s = i == sel

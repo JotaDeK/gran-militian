@@ -39,6 +39,14 @@ def test_random_weapon_arsenal(game):
     assert set(m.arsenal) == set(WEAPONS)
 
 
+def test_falling_floor_removes_mutable_tile(game):
+    m, _ = _match(game)
+    tx, ty = 10, m.level.h - 3
+    m.level.tiles[ty][tx] = "#"
+    m.level.remove_tile(tx, ty)
+    assert m.level.char(tx, ty) == "."
+
+
 @pytest.fixture(scope="module")
 def game():
     from game import Game
