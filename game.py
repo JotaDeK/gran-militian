@@ -692,6 +692,8 @@ class Game:
     def dr_menu(self, s, dt):
         draw_title(s, self.t)
         self.menu.draw(s, dt)
+        draw_text(s, "Johan Stiven Gonzalez H.", 15, (110, 115, 125),
+                  (SCREEN_W // 2, SCREEN_H - 22), "center", outline=None, bold=False)
 
     dr_online = dr_menu
 
@@ -786,7 +788,7 @@ class Game:
         if self.paused:
             panel(s, (0, 0, SCREEN_W, SCREEN_H), (4, 8, 14), 160, 0)
             self.pause_menu.draw(s, dt)
-            draw_text(s, "Controles: ver README", 16, (190, 205, 220), (SCREEN_W // 2, SCREEN_H - 24), "center", outline=None)
+            draw_text(s, "", 16, (190, 205, 220), (SCREEN_W // 2, SCREEN_H - 24), "center", outline=None)
 
     def dr_results(self, s, dt):
         r = self.results

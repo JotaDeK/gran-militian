@@ -1,4 +1,7 @@
-"""Punto de entrada: python main.py"""
+"""Punto de entrada: python main.py
+
+Autor: Johan Stiven Gonzalez H.
+"""
 import os
 import sys
 

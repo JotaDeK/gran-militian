@@ -185,7 +185,7 @@ class Player(Character):
             pygame.draw.rect(surf, (20, 24, 32), (x, y, 36, 5))
             pygame.draw.rect(surf, (250, 200, 60), (x, y, 36 * w.reload_progress, 5))
         if self.near_crate and self.local:
-            draw_text(surf, "E / Y", 16, (255, 220, 120), (self.near_crate.rect.centerx - off[0], self.near_crate.rect.top - off[1] - 44), "center")
+            draw_text(surf, "E", 16, (255, 220, 120), (self.near_crate.rect.centerx - off[0], self.near_crate.rect.top - off[1] - 44), "center")
 
 
 class _Null:

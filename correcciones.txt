@@ -1,0 +1,49 @@
+
+
+🐛 Posibles fallos que noté (sin modificar código)
+====================================================
+
+Estos son los puntos a vigilar con 5–10 jugadores:
+
+1. enemy_player_scale() no afecta al modo PVP/Arena
+   En PVP puro no hay oleadas, así que no hay enemigos que escalar. Correcto. Pero si alguien
+   activa el modificador "zombies" en Arena con 10 jugadores, el contador de zombies
+   (count = min(4, 1 + len(self.players) // 3)) es fijo en 4 — puede parecer escaso con 10
+   jugadores, aunque no es un fallo de estabilidad, solo de balance.
+
+2. upgrade_pending y deadline en host con jugadores que se desconectan
+   Si un jugador se desconecta exactamente durante la fase de mejora, remove_network_player
+   hace upgrade_pending.pop(net_id) y llama end_upgrade() si el dict queda vacío. Esto es
+   correcto. Sin embargo, si el jugador se desconecta antes de que update_online haya procesado
+   el pop_events, existe una ventana de ~1 frame donde upgrade_pending todavía tiene su entry.
+   Con 10 jugadores esto ocurre más frecuente pero no bloquea la partida: el timer de 20 s
+   fuerza la elección de todos modos.
+
+3. Paquete STATE con 10 jugadores y 70 eventos
+   El bucle de truncado de eventos en HostSync.tick divide a la mitad hasta caber en 1200 bytes,
+   pero no tiene un límite de iteraciones. Teóricamente si un solo evento ya supera 1200 bytes
+   (imposible en la práctica porque los eventos son strings cortos comprimidos) podría entrar en
+   bucle infinito. En la práctica con 10 jugadores y nombres de 20 chars el paquete STATE cabe
+   sin truncar.
+
+4. _recv_all con limit=4000
+   Con 10 jugadores enviando a 20 paquetes/s a 60 FPS, el host recibe aprox. 3.3 paquetes por
+   tick. El límite de 4000 es más que suficiente. Sin embargo si el host tiene lag y se acumula
+   mucho backlog, podría procesar hasta 4000 paquetes en un solo frame, aumentando el tiempo de
+   CPU de ese frame. No es un crash, pero puede causar un frame corto de lag visible.
+
+5. spawn_pool con max(10, len(pcfgs))
+   Con 10 jugadores pide exactamente 10 spawn points. Si el mapa "Puesto Avanzado" tiene menos
+   de 10 puntos definidos, el sistema hace i % len(spawn_pool) y reparte los sobrantes
+   cíclicamente — dos jugadores pueden aparecer en el mismo punto. Revisa que
+   level.spawn_points(10) devuelva 10 puntos únicos en el mapa actual.
+
+6. peer_visuals en update_client
+   Los jugadores en modo "puppet" (remotos en el cliente) no llaman a update(). Dependiendo de
+   cómo character.py maneje animaciones sin update, sus sprites podrían quedarse estáticos si
+   ClientSync._visual_tick no se llama. En el código sí se llama dentro de
+   _apply_visual → _visual_tick, así que es correcto. Pero si se agrega nueva lógica de
+   animación en character.update hay que recordar replicarla en _visual_tick.
+
+En resumen: el código está sólido para 5–10 jugadores. Los puntos 1 y 5 son los que más
+merecen verificación manual (balance de zombies y conteo de spawn points en el mapa).

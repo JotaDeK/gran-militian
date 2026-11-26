@@ -1,7 +1,7 @@
 {
  "music": 0.20000000000000015,
  "sfx": 0.30000000000000016,
- "shake": true,
+ "shake": false,
  "fullscreen": true,
  "name1": "JUGADOR 1",
  "nickname": "JUGADOR",
