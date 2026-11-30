@@ -4,8 +4,6 @@
 
 Grand-Militia es un shooter 2D con jetpack desarrollado con **Pygame**. Soporta Historia para un jugador, Arena/PVP en LAN o Internet (hasta **10 jugadores**) y un modo cooperativo de oleadas.
 
-> **Versión online 2.** Esta versión reescribe completamente la capa de red. Antes, a través de playit.gg el invitado quedaba en un "estado fantasmal" y no podía moverse ni disparar. Los detalles están en [Registro de cambios](#registro-de-cambios-online-v2). **Host y clientes deben usar esta misma versión** (el protocolo cambió y el host rechaza versiones distintas).
-
 ---
 
 ## Tabla de contenidos
